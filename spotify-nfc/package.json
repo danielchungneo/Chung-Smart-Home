@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vercel dev --listen 3000"
+    "dev": "vercel dev --listen 3000",
+    "deploy": "npm run deploy --prefix ..",
+    "deploy:prod": "npm run deploy:prod --prefix .."
   }
 }
