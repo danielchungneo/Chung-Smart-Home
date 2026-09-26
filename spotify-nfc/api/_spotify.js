@@ -123,48 +123,50 @@ const PLAYER = `
   <div class="art-wrap">
     <img class="art" id="art" alt="" width="220" height="220" hidden>
     <div class="art-fallback" id="artFallback" aria-hidden="true">♪</div>
+    <div class="art-busy" id="artBusy" hidden aria-hidden="true"></div>
   </div>
   <div class="meta">
     <div class="song" id="song">Loading…</div>
     <div class="artist" id="artist"></div>
-    <div class="where" id="where"></div>
   </div>
-  <div class="controls" role="group" aria-label="Playback">
+  <div class="controls" id="controls" role="group" aria-label="Playback">
     <button type="button" class="icon" data-action="previous" aria-label="Previous">${ICON_PREV}</button>
     <button type="button" class="main" data-action="toggle" aria-label="Pause" id="toggle">${ICON_PAUSE}</button>
     <button type="button" class="icon" data-action="next" aria-label="Next">${ICON_NEXT}</button>
   </div>
-  <div class="volume" role="group" aria-label="Volume">
+  <div class="volume" id="volume" role="group" aria-label="Volume">
     <button type="button" class="vol-btn" data-action="voldown" aria-label="Volume down">−</button>
     <span class="vol-label" id="vol">—</span>
     <button type="button" class="vol-btn" data-action="volup" aria-label="Volume up">+</button>
   </div>
 </div>`;
 
-function playerScript({ mock = false, message = '' } = {}) {
+function playerScript({ mock = false } = {}) {
   return `
 <script>
 (function () {
   const mock = ${mock ? 'true' : 'false'};
-  const whereText = ${JSON.stringify(message)};
   const ICON_PAUSE = ${JSON.stringify(ICON_PAUSE)};
   const ICON_PLAY = ${JSON.stringify(ICON_PLAY)};
+  const SPINNER = '<span class="spinner" aria-hidden="true"></span>';
 
   const song = document.getElementById('song');
   const artist = document.getElementById('artist');
-  const where = document.getElementById('where');
   const art = document.getElementById('art');
   const artFallback = document.getElementById('artFallback');
+  const artBusy = document.getElementById('artBusy');
   const toggle = document.getElementById('toggle');
   const vol = document.getElementById('vol');
   const intro = document.getElementById('intro');
   const player = document.getElementById('player');
   const shell = document.getElementById('shell');
-
-  where.textContent = whereText;
+  const controls = document.getElementById('controls');
+  const volumeRow = document.getElementById('volume');
+  const buttons = Array.from(document.querySelectorAll('[data-action]'));
 
   let playing = true;
   let volume = 40;
+  let busy = false;
   const mockTrack = {
     ok: true,
     isPlaying: true,
@@ -176,7 +178,14 @@ function playerScript({ mock = false, message = '' } = {}) {
     },
   };
 
-  function apply(d) {
+  function setToggleIcon() {
+    toggle.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+    toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    shell && shell.classList.toggle('is-paused', !playing);
+  }
+
+  function apply(d, { keepBusy } = {}) {
+    if (busy && !keepBusy) return;
     if (!d.ok || !d.track) {
       song.textContent = 'Nothing playing';
       artist.textContent = '';
@@ -187,56 +196,95 @@ function playerScript({ mock = false, message = '' } = {}) {
     song.textContent = d.track.name;
     artist.textContent = d.track.artists;
     if (d.track.image) {
-      art.src = d.track.image;
+      if (art.getAttribute('src') !== d.track.image) art.src = d.track.image;
       art.hidden = false;
       artFallback.hidden = true;
     } else {
+      art.removeAttribute('src');
       art.hidden = true;
       artFallback.hidden = false;
     }
     playing = !!d.isPlaying;
-    toggle.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-    toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    shell && shell.classList.toggle('is-paused', !playing);
+    setToggleIcon();
     if (typeof d.volume === 'number') {
       volume = d.volume;
       vol.textContent = d.volume + '%';
     }
   }
 
-  async function refresh() {
+  async function refresh(opts) {
     if (mock) {
       mockTrack.isPlaying = playing;
       mockTrack.volume = volume;
-      apply(mockTrack);
+      apply(mockTrack, opts);
       return;
     }
     try {
       const r = await fetch('/api/now');
-      apply(await r.json());
+      apply(await r.json(), opts);
     } catch (e) {
-      song.textContent = 'Couldn’t load track';
+      if (!busy) song.textContent = 'Couldn’t load track';
     }
   }
 
-  async function control(action) {
-    if (mock) {
-      if (action === 'toggle') playing = !playing;
-      if (action === 'volup') volume = Math.min(100, volume + 10);
-      if (action === 'voldown') volume = Math.max(0, volume - 10);
-      if (action === 'next') mockTrack.track.name = 'End Creditouilles';
-      if (action === 'previous') mockTrack.track.name = 'Le Festin';
-      await refresh();
-      return;
+  function setBusy(btn, on, { trackChange } = {}) {
+    busy = on;
+    controls.classList.toggle('is-busy', on);
+    volumeRow.classList.toggle('is-busy', on);
+    buttons.forEach(b => { b.disabled = on; });
+    if (artBusy) artBusy.hidden = !(on && trackChange);
+    buttons.forEach(b => {
+      if (!b.dataset.iconHtml) b.dataset.iconHtml = b.innerHTML;
+      if (on && b === btn) {
+        b.classList.add('is-loading');
+        b.innerHTML = SPINNER;
+      } else if (!on) {
+        b.classList.remove('is-loading');
+        if (b === toggle) setToggleIcon();
+        else if (b.dataset.iconHtml) b.innerHTML = b.dataset.iconHtml;
+      }
+    });
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function control(action, btn) {
+    if (busy) return;
+    btn.classList.add('pressed');
+    setTimeout(() => btn.classList.remove('pressed'), 160);
+
+    const trackChange = action === 'next' || action === 'previous';
+
+    if (action === 'toggle') playing = !playing;
+    if (action === 'volup') {
+      volume = Math.min(100, volume + 10);
+      vol.textContent = volume + '%';
     }
+    if (action === 'voldown') {
+      volume = Math.max(0, volume - 10);
+      vol.textContent = volume + '%';
+    }
+
+    setBusy(btn, true, { trackChange });
+
     try {
-      await fetch('/api/control?action=' + encodeURIComponent(action));
-      setTimeout(refresh, 250);
-    } catch (_) {}
+      if (mock) {
+        if (action === 'next') mockTrack.track.name = 'End Creditouilles';
+        if (action === 'previous') mockTrack.track.name = 'Le Festin';
+        await sleep(350);
+      } else {
+        await fetch('/api/control?action=' + encodeURIComponent(action));
+        if (trackChange) await sleep(450);
+      }
+      await refresh({ keepBusy: true });
+    } catch (_) {
+    } finally {
+      setBusy(btn, false);
+    }
   }
 
-  document.querySelectorAll('[data-action]').forEach(btn => {
-    btn.addEventListener('click', () => control(btn.dataset.action));
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => control(btn.dataset.action, btn));
   });
 
   function revealPlayer() {
@@ -255,18 +303,23 @@ function playerScript({ mock = false, message = '' } = {}) {
   }
 
   refresh();
-  if (!mock) setInterval(refresh, 4000);
+  if (!mock) setInterval(() => { if (!busy) refresh(); }, 4000);
 })();
 </script>`;
 }
 
 export function page(title, message, { dance = false, mock = false } = {}) {
   if (!dance) {
-    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+    return `<!doctype html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c2a24">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>${esc(title)}</title>
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;
-       background:radial-gradient(1200px 800px at 50% -10%,#2a4036 0%,#1c2a24 55%,#15201c 100%);
+  html{color-scheme:dark;min-height:100%;
+       background:#1c2a24 linear-gradient(180deg,#2a4036 0%,#1c2a24 48%,#15201c 100%)}
+  body{margin:0;min-height:100dvh;min-height:100vh;min-height:-webkit-fill-available;
+       display:grid;place-items:center;background:transparent;
        color:#e8efe9;font-family:"SF Pro Rounded",ui-rounded,system-ui,sans-serif;
        text-align:center;padding:24px;box-sizing:border-box}
   h1{font-size:2rem;margin:0 0 .4rem;font-weight:650;letter-spacing:-.02em}
@@ -276,22 +329,30 @@ export function page(title, message, { dance = false, mock = false } = {}) {
 
   return `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c2a24">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>${esc(title)}</title>
 <style>
   :root{
     --bg0:#15201c;--bg1:#1c2a24;--bg2:#2a4036;
     --ink:#f2f7f3;--muted:#b7c7bc;--line:rgba(255,255,255,.08);
+    --page-bg:linear-gradient(180deg,var(--bg2) 0%,var(--bg1) 48%,var(--bg0) 100%);
   }
   *,*::before,*::after{box-sizing:border-box}
+  html{
+    color-scheme:dark;min-height:100%;
+    background-color:var(--bg1);
+    background-image:var(--page-bg);
+  }
   html,body{
     margin:0;padding:0;width:100%;max-width:100%;
     overflow-x:hidden;
   }
   body{
-    min-height:100dvh;min-height:100vh;
+    min-height:100dvh;min-height:100vh;min-height:-webkit-fill-available;
     display:flex;align-items:center;justify-content:center;
     color:var(--ink);
-    background:radial-gradient(1000px 700px at 50% -20%,var(--bg2) 0%,var(--bg1) 48%,var(--bg0) 100%);
+    background:transparent;
     font-family:"SF Pro Rounded",ui-rounded,"Segoe UI",system-ui,sans-serif;
     padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
   }
@@ -338,36 +399,58 @@ export function page(title, message, { dance = false, mock = false } = {}) {
   .art{object-fit:cover;box-shadow:0 18px 40px rgba(0,0,0,.35)}
   .art-fallback{display:grid;place-items:center;background:linear-gradient(145deg,#314a3e,#20332b);
                 font-size:3rem;color:#9fdfb3}
+  .art[hidden],.art-fallback[hidden],.art-busy[hidden]{display:none!important}
   .meta{margin:0 0 1.25rem;max-width:100%;padding:0 .5rem}
   .song{font-size:clamp(1.1rem,4.5vw,1.35rem);font-weight:650;letter-spacing:-.02em;line-height:1.25;
         overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
   .artist{margin-top:.35rem;font-size:.95rem;color:var(--muted);
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-  .where{margin-top:.5rem;font-size:.8rem;color:var(--muted);opacity:.75;
-         overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 
   .controls{display:flex;align-items:center;justify-content:center;gap:clamp(1.25rem,6vw,2rem);
             margin:0 0 1.1rem;width:100%}
   button{appearance:none;border:0;background:transparent;color:var(--ink);cursor:pointer;
          padding:0;display:grid;place-items:center;transition:transform .12s ease,opacity .12s ease;
-         -webkit-tap-highlight-color:transparent}
-  button:active{transform:scale(.92)}
+         -webkit-tap-highlight-color:transparent;position:relative}
+  button:active,button.pressed{transform:scale(.88)}
+  button:disabled{cursor:default}
   button.icon{width:2.75rem;height:2.75rem;opacity:.92;flex:0 0 auto}
   button.main{width:4rem;height:4rem;border-radius:999px;background:#fff;color:#1c2a24;
               box-shadow:0 10px 24px rgba(0,0,0,.28);flex:0 0 auto}
   button.main svg{width:28px;height:28px}
+  .controls.is-busy button:not(.is-loading),
+  .volume.is-busy button:not(.is-loading){opacity:.4}
+  button.is-loading{opacity:1}
+  .spinner{
+    width:1.15rem;height:1.15rem;border-radius:999px;
+    border:2px solid rgba(28,42,36,.2);border-top-color:currentColor;
+    animation:spin .7s linear infinite;display:block;
+  }
+  button.main .spinner{width:1.35rem;height:1.35rem;border-color:rgba(28,42,36,.2);border-top-color:#1c2a24}
+  .art-busy{
+    position:absolute;inset:0;border-radius:18px;background:rgba(15,24,20,.45);
+    display:grid;place-items:center;z-index:2;
+  }
+  .art-busy::after{
+    content:"";width:2rem;height:2rem;border-radius:999px;
+    border:3px solid rgba(255,255,255,.25);border-top-color:#fff;
+    animation:spin .7s linear infinite;
+  }
 
   .volume{display:flex;align-items:center;justify-content:center;gap:.85rem;
           padding-top:.35rem;border-top:1px solid var(--line);width:100%}
   .vol-btn{width:2.4rem;height:2.4rem;border-radius:999px;background:rgba(255,255,255,.06);
            font-size:1.35rem;line-height:1;color:var(--ink);flex:0 0 auto}
-  .vol-label{min-width:3.25rem;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.95rem}
+  .vol-label{min-width:3.25rem;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.95rem;
+             transition:transform .12s ease}
+  .volume.is-busy .vol-label{opacity:.7}
 
   @media (max-height:700px){
     .art-wrap{width:min(48vw,160px);margin-bottom:.85rem}
     .meta{margin-bottom:1rem}
     .controls{margin-bottom:.85rem}
   }
+
+  @keyframes spin{to{transform:rotate(360deg)}}
 
   @keyframes boogie{
     0%,100%{transform:rotate(-6deg) translateY(0)}
@@ -411,6 +494,6 @@ export function page(title, message, { dance = false, mock = false } = {}) {
   <div class="intro" id="intro">${DANCING_PANDA}</div>
   ${PLAYER}
 </div>
-${playerScript({ mock, message })}
+${playerScript({ mock })}
 </body></html>`;
 }

@@ -15,8 +15,9 @@ export default async function handler(req, res) {
     }
 
     const item = playback.item;
+    // Spotify returns album images largest → smallest; prefer a mid/large size.
     const images = item.album?.images || [];
-    const image = images[images.length - 1]?.url || images[0]?.url || null;
+    const image = images[1]?.url || images[0]?.url || null;
 
     return res.status(200).json({
       ok: true,

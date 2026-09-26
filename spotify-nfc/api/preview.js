@@ -6,6 +6,6 @@ export default function handler(req, res) {
   res.setHeader('Content-Type', 'text/html');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).send(
-    page('Now playing', 'Kitchen speaker · preview mode', { dance: true, mock: true }),
+    page('Now playing', '', { dance: true, mock: true }),
   );
 }

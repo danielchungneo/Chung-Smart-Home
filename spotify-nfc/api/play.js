@@ -15,8 +15,6 @@ export default async function handler(req, res) {
       'This link needs a valid Spotify playlist ID in the URL.'));
   }
 
-  const name = String(req.query.name || 'Playlist').slice(0, 80);
-
   try {
     const token = await getAccessToken();
     let devices = await getDevices(token);
@@ -72,7 +70,7 @@ export default async function handler(req, res) {
       );
     }
 
-    res.send(page('Now playing', `${name} on ${device.name}. You can put your phone away.`, { dance: true }));
+    res.send(page('Now playing', '', { dance: true }));
   } catch (e) {
     res.status(500).send(page('Couldn’t start music', e.message));
   }
