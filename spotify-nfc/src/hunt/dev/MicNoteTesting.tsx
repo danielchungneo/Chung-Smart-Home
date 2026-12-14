@@ -23,7 +23,7 @@ const STEP: PhoneStep = {
   config: {
     piano: {
       word: 'BADGE',
-      clue: 'Dev harness — play notes into the mic (or use on-screen keys). The sensitivity slider appears while listening and is saved on this phone.',
+      clue: 'Dev harness — play 5 notes into the mic (or on-screen keys), then Submit. Restart clears the slots. Sensitivity is saved on this phone.',
     },
   },
   tag: null,

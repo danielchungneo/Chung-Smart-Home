@@ -4,11 +4,11 @@
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 /** Default loudness gate for mic note detection. Lower = more sensitive (hears quieter piano). */
-export const DEFAULT_QUIET_RMS = 0.004
+export const DEFAULT_QUIET_RMS = 0.001
 /** @deprecated Use DEFAULT_QUIET_RMS */
 export const QUIET_RMS = DEFAULT_QUIET_RMS
 
-export const QUIET_RMS_MIN = 0.001
+export const QUIET_RMS_MIN = 0.0005
 export const QUIET_RMS_MAX = 0.03
 
 const MIN_HZ = 60
@@ -94,7 +94,18 @@ export class NoteGate {
   }
 }
 
-/** One note toward the word. A wrong note never erases letters already spelled. */
+/** Append a heard note to the attempt. Every note counts; nothing is filtered for correctness. */
+export function pushNote(entered: string[], wordLength: number, note: string): string[] {
+  if (entered.length >= wordLength) return entered
+  return [...entered, note]
+}
+
+/** True when the player has filled every slot and the sequence matches the word. */
+export function checkAnswer(entered: string[], word: string): boolean {
+  return entered.length === word.length && entered.every((n, i) => n === word[i])
+}
+
+/** @deprecated Prefer pushNote + checkAnswer. Kept for any leftover call sites. */
 export function spell(word: string, got: number, note: string): { got: number; wrong: string | null } {
   if (got >= word.length) return { got, wrong: null }
   if (note === word[got]) return { got: got + 1, wrong: null }

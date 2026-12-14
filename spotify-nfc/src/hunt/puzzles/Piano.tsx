@@ -5,11 +5,12 @@ import {
   NoteGate,
   QUIET_RMS_MAX,
   QUIET_RMS_MIN,
+  checkAnswer,
   clampQuietRms,
   detectPitch,
   noteName,
+  pushNote,
   rms,
-  spell,
 } from '../logic/pitch'
 import { getPianoQuietRms, getProgress, setPianoQuietRms, setProgress } from '../storage'
 import { HintButton, HintCard, Icon, MooseSays, Placeholder } from '../ui'
@@ -38,7 +39,13 @@ function sliderToRms(s: number) {
 }
 
 function fmtRms(v: number) {
-  return v.toFixed(3)
+  return v < 0.01 ? v.toFixed(4) : v.toFixed(3)
+}
+
+function loadEntered(sessionId: string, wordLength: number): string[] {
+  const saved = getProgress<string[]>(sessionId, 'piano')
+  if (!Array.isArray(saved)) return []
+  return saved.filter((n): n is string => typeof n === 'string').slice(0, wordLength)
 }
 
 export function PianoPuzzle({
@@ -54,23 +61,26 @@ export function PianoPuzzle({
 }) {
   const cfg = step.config.piano as PianoConfig
   const word = cfg.word.toUpperCase()
-  const [got, setGot] = useState(() => Math.min(getProgress<number>(sessionId, 'piano') ?? 0, word.length))
+  const [entered, setEntered] = useState(() => loadEntered(sessionId, word.length))
   const [mode, setMode] = useState<Mode>('idle')
-  const [wrong, setWrong] = useState<string | null>(null)
   const [quiet, setQuiet] = useState(false)
+  const [verdict, setVerdict] = useState<'ok' | 'bad' | null>(null)
   const [quietRms, setQuietRms] = useState(() => clampQuietRms(getPianoQuietRms() ?? DEFAULT_QUIET_RMS))
   const show = level >= 3
-  const done = got >= word.length
+  const full = entered.length >= word.length
+  const done = verdict === 'ok'
   const meter = useRef<HTMLDivElement>(null)
   const levelRef = useRef<HTMLSpanElement>(null)
   const heardRef = useRef<HTMLSpanElement>(null)
   const mic = useRef<{ ctx: AudioContext; stream: MediaStream; raf: number } | null>(null)
-  const gotRef = useRef(got)
+  const enteredRef = useRef(entered)
   const quietRmsRef = useRef(quietRms)
-  gotRef.current = got
+  const verdictRef = useRef(verdict)
+  enteredRef.current = entered
   quietRmsRef.current = quietRms
+  verdictRef.current = verdict
 
-  useEffect(() => { setProgress(sessionId, 'piano', got) }, [sessionId, got])
+  useEffect(() => { setProgress(sessionId, 'piano', entered) }, [sessionId, entered])
   useEffect(() => { setPianoQuietRms(quietRms) }, [quietRms])
 
   const stopMic = useCallback(() => {
@@ -84,11 +94,13 @@ export function PianoPuzzle({
   useEffect(() => stopMic, [stopMic])
 
   const hear = useCallback((note: string) => {
-    const r = spell(word, gotRef.current, note)
-    gotRef.current = r.got
-    setGot(r.got)
-    setWrong(r.wrong)
-  }, [word])
+    if (verdictRef.current === 'ok') return
+    const next = pushNote(enteredRef.current, word.length, note)
+    if (next === enteredRef.current) return
+    enteredRef.current = next
+    setEntered(next)
+    setVerdict(null)
+  }, [word.length])
 
   useEffect(() => {
     if (!done) return
@@ -101,8 +113,25 @@ export function PianoPuzzle({
     setQuietRms(sliderToRms(s))
   }
 
+  function restart() {
+    enteredRef.current = []
+    setEntered([])
+    setVerdict(null)
+    setQuiet(false)
+    if (heardRef.current) heardRef.current.textContent = '—'
+  }
+
+  function submit() {
+    if (!full || done) return
+    if (checkAnswer(entered, word)) {
+      setVerdict('ok')
+      return
+    }
+    setVerdict('bad')
+  }
+
   async function start() {
-    setWrong(null)
+    setVerdict(null)
     setQuiet(false)
     if (levelRef.current) levelRef.current.textContent = '—'
     if (heardRef.current) heardRef.current.textContent = '—'
@@ -142,7 +171,7 @@ export function PianoPuzzle({
       const bars = meter.current?.children
       if (bars) {
         // Scale so the gate sits ~1/3 up the meter — crossing it is obvious.
-        const scale = 1 / Math.max(gateRms * 3, 0.001)
+        const scale = 1 / Math.max(gateRms * 3, 0.0005)
         for (let i = 0; i < bars.length; i++) {
           const jitter = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7)
           ;(bars[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, level * scale * jitter))})`
@@ -173,17 +202,23 @@ export function PianoPuzzle({
 
   function fallback() {
     stopMic()
-    setWrong(null)
+    setVerdict(null)
     setMode('fallback')
   }
 
   const slots = (
-    <div className="pn-slots" role="group" aria-label={`Word so far: ${word.split('').map((ch, i) => (i < got ? ch : 'blank')).join(', ')}`}>
-      {word.split('').map((ch, i) => (
-        <span key={i} className={`pn-slot${i < got ? ' on' : ''}${i === got && (mode === 'listening' || mode === 'fallback') ? ' cur' : ''}`}>
-          {i < got ? ch : ''}
-        </span>
-      ))}
+    <div className="pn-slots" role="group" aria-label={`Notes entered: ${entered.join(', ') || 'none'}`}>
+      {Array.from({ length: word.length }, (_, i) => {
+        const ch = entered[i]
+        const filled = ch != null
+        const cur = !full && i === entered.length && (mode === 'listening' || mode === 'fallback')
+        const bad = verdict === 'bad' && filled && ch !== word[i]
+        return (
+          <span key={i} className={`pn-slot${filled ? ' on' : ''}${cur ? ' cur' : ''}${bad ? ' bad' : ''}`}>
+            {ch ?? ''}
+          </span>
+        )
+      })}
     </div>
   )
 
@@ -191,17 +226,17 @@ export function PianoPuzzle({
     <div className="p-hints" aria-live="polite">
       {show ? (
         <HintCard label="Show me how" final>
-          The word is <b>{word}</b>. Play these notes in order:
+          The word is <b>{word}</b>. Play these notes in order, then tap Submit:
           <div className="pn-seq" aria-label={`Play ${word.split('').join(', ')}`}>
             {word.split('').map((ch, i) => (
               <span key={i} style={{ display: 'contents' }}>
                 {i ? <span className="pn-seq-a" aria-hidden="true">→</span> : null}
-                <span className={`pn-seq-n${i < got ? ' done' : i === got ? ' next' : ''}`}>{ch}</span>
+                <span className={`pn-seq-n${entered[i] === ch ? ' done' : i === entered.length ? ' next' : ''}`}>{ch}</span>
               </span>
             ))}
           </div>
           {mode === 'fallback' ? null : (
-            <span className="pn-seq-t">Next note: <b>{word[got] ?? 'done'}</b>. No piano? Tap “Play on screen”.</span>
+            <span className="pn-seq-t">Fill all {word.length} slots, then Submit. No piano? Tap “Play on screen”.</span>
           )}
         </HintCard>
       ) : (
@@ -212,10 +247,11 @@ export function PianoPuzzle({
 
   const hintBtn = (block?: boolean) => (show ? null : <HintButton level={level} max={3} onHint={onHint} disabled={hintDisabled} block={block} />)
   const status = done ? 'You spelled it!'
-    : wrong ? <span className="bad">Heard {wrong}. Not that one, but your letters are safe. Letter {got + 1} is still waiting.</span>
-      : quiet ? <span className="bad">Too quiet. Play louder, hold the phone nearer, or turn Sensitivity up.</span>
-        : mode === 'asking' ? 'Allow the microphone when your phone asks.'
-          : `Listening for letter ${got + 1}… play one note and let it ring.`
+    : verdict === 'bad' ? <span className="bad">Not quite. Tap Restart and try the {word.length} notes again.</span>
+      : full ? `All ${word.length} notes are in — tap Submit to check.`
+        : quiet ? <span className="bad">Too quiet. Play louder, hold the phone nearer, or turn Sensitivity up.</span>
+          : mode === 'asking' ? 'Allow the microphone when your phone asks.'
+            : `Listening for note ${entered.length + 1} of ${word.length}… play one note and let it ring.`
 
   const tune = (
     <div className="pn-tune">
@@ -242,18 +278,26 @@ export function PianoPuzzle({
     </div>
   )
 
+  const answerBtns = !done && (entered.length > 0 || full) ? (
+    <div className="p-row">
+      <button className="btn btn-ghost" onClick={restart} disabled={entered.length === 0}>Restart</button>
+      <button className="btn btn-primary" onClick={submit} disabled={!full}>Submit</button>
+    </div>
+  ) : null
+
   let body: ReactNode = null
   let foot: ReactNode = null
   if (mode === 'idle') {
     body = (
       <div className="p-card p-card-row">
         <Icon name="mic" size={32} className="ink-fjord" />
-        <span>Your phone listens to the piano for each note. Nothing is recorded or sent anywhere.</span>
+        <span>Your phone listens to the piano for each note. Play all {word.length} notes, then Submit. Nothing is recorded or sent anywhere.</span>
       </div>
     )
     foot = (
       <>
         <button className="btn btn-primary btn-lg btn-block" onClick={start}><Icon name="mic" size={24} />Start listening</button>
+        {answerBtns}
         <div className="p-row">
           <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
           {hintBtn()}
@@ -270,6 +314,7 @@ export function PianoPuzzle({
     )
     foot = (
       <>
+        {answerBtns}
         <button className="btn btn-secondary btn-block" onClick={stop}>Stop listening</button>
         <div className="p-row">
           <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
@@ -293,6 +338,7 @@ export function PianoPuzzle({
     foot = (
       <>
         <button className="btn btn-primary btn-lg btn-block" onClick={start}>Try the mic again</button>
+        {answerBtns}
         <div className="p-row">
           <button className="btn btn-secondary" onClick={fallback}>Play on screen</button>
           {hintBtn()}
@@ -303,13 +349,16 @@ export function PianoPuzzle({
     body = (
       <>
         <div className="pn-say" role="status" aria-live="polite">
-          {done ? 'You spelled it!' : wrong ? <span className="bad">{wrong} isn’t it. Your letters are safe.</span> : 'Tap the keys. Play along on the real piano if you like.'}
+          {done ? 'You spelled it!'
+            : verdict === 'bad' ? <span className="bad">Not quite. Restart and try again.</span>
+              : full ? `All ${word.length} notes are in — tap Submit.`
+                : 'Tap the keys. Every note is kept. Play along on the real piano if you like.'}
         </div>
         <div className="pn-keys" role="group" aria-label="Piano keys, one octave">
           {WHITE.map((n) => {
-            const hl = show && n === word[got]
+            const hl = show && !full && n === word[entered.length]
             return (
-              <button key={n} className={hl ? 'pn-key hl' : 'pn-key'} onClick={() => hear(n)} aria-label={hl ? `${n}, next note` : n} disabled={done}>
+              <button key={n} className={hl ? 'pn-key hl' : 'pn-key'} onClick={() => hear(n)} aria-label={hl ? `${n}, next note` : n} disabled={done || full}>
                 {n}
               </button>
             )
@@ -320,6 +369,7 @@ export function PianoPuzzle({
     )
     foot = (
       <>
+        {answerBtns}
         {hintBtn(true)}
         <button className="btn btn-ghost btn-block" onClick={start}>Use the mic instead</button>
       </>

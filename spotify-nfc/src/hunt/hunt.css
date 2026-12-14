@@ -360,6 +360,7 @@
 .hh .pn-slot { width: 52px; height: 60px; border-radius: 12px; border: 2px dashed var(--color-track); display: grid; place-items: center; font-family: var(--font-display); font-size: 34px; }
 .hh .pn-slot.on { border: 2px solid var(--color-star-gold); background: var(--color-star); color: var(--color-star-ink); }
 .hh .pn-slot.cur { border: 3px solid var(--color-ink); }
+.hh .pn-slot.bad { border-color: var(--color-alert, #b42318); background: color-mix(in srgb, var(--color-alert, #b42318) 12%, transparent); color: var(--color-alert, #b42318); }
 .hh .pn-status { font-weight: 800; text-align: center; }
 .hh .pn-status .bad, .hh .pn-say .bad { color: var(--clay); }
 .hh .pn-say { font-weight: 800; font-size: var(--text-sm); margin: 0 0 8px; }

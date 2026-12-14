@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NoteGate, detectPitch, noteName, spell } from './pitch'
+import { NoteGate, checkAnswer, detectPitch, noteName, pushNote } from './pitch'
 
 const RATE = 44100
 
@@ -23,7 +23,7 @@ describe('pitch detection', () => {
   })
 
   it('ignores near-silence', () => {
-    expect(detectPitch(tone(440, 0.002), RATE)).toBeNull()
+    expect(detectPitch(tone(440, 0.0002), RATE, 0.001)).toBeNull()
   })
 
   it('tolerates a slightly out-of-tune piano but not a note in between', () => {
@@ -51,18 +51,21 @@ describe('note gate', () => {
   })
 })
 
-describe('spelling', () => {
-  it('keeps letters after a wrong note', () => {
-    let s = spell('BADGE', 0, 'B')
-    s = spell('BADGE', s.got, 'A')
-    expect(s).toEqual({ got: 2, wrong: null })
-    s = spell('BADGE', s.got, 'F')
-    expect(s).toEqual({ got: 2, wrong: 'F' })
-    s = spell('BADGE', s.got, 'D')
-    expect(s).toEqual({ got: 3, wrong: null })
+describe('answer entry', () => {
+  it('records every note until the word is full', () => {
+    let entered = pushNote([], 5, 'B')
+    entered = pushNote(entered, 5, 'F')
+    entered = pushNote(entered, 5, 'A')
+    expect(entered).toEqual(['B', 'F', 'A'])
+    entered = pushNote(entered, 5, 'D')
+    entered = pushNote(entered, 5, 'G')
+    entered = pushNote(entered, 5, 'E')
+    expect(entered).toEqual(['B', 'F', 'A', 'D', 'G'])
   })
 
-  it('stops at the end of the word', () => {
-    expect(spell('BADGE', 5, 'C')).toEqual({ got: 5, wrong: null })
+  it('accepts only an exact ordered match on submit', () => {
+    expect(checkAnswer(['B', 'A', 'D', 'G', 'E'], 'BADGE')).toBe(true)
+    expect(checkAnswer(['B', 'A', 'D', 'G'], 'BADGE')).toBe(false)
+    expect(checkAnswer(['B', 'A', 'F', 'G', 'E'], 'BADGE')).toBe(false)
   })
 })
