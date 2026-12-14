@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#E9DFD0"/>
+  <rect y="215" width="400" height="85" fill="#B8936A"/>
+  <g stroke="#A47F58" stroke-width="2">
+    <line x1="0" y1="215" x2="-30" y2="300"/><line x1="57" y1="215" x2="27" y2="300"/><line x1="114" y1="215" x2="84" y2="300"/><line x1="171" y1="215" x2="141" y2="300"/>
+    <line x1="228" y1="215" x2="198" y2="300"/><line x1="285" y1="215" x2="255" y2="300"/><line x1="342" y1="215" x2="312" y2="300"/><line x1="399" y1="215" x2="369" y2="300"/>
+  </g>
+  <rect x="0" y="210" width="400" height="7" fill="#F7F1E6"/>
+  <rect x="262" y="38" width="104" height="96" fill="#BFD4DE" stroke="#F7F1E6" stroke-width="8"/>
+  <line x1="314" y1="38" x2="314" y2="134" stroke="#F7F1E6" stroke-width="6"/>
+  <line x1="262" y1="86" x2="366" y2="86" stroke="#F7F1E6" stroke-width="6"/>
+  <rect x="250" y="134" width="128" height="8" fill="#F7F1E6"/>
+  <rect x="160" y="52" width="62" height="48" fill="#FFFDFA" stroke="#5E3F2C" stroke-width="5"/>
+  <circle cx="191" cy="71" r="10" fill="#2E2A26"/><circle cx="181" cy="63" r="5" fill="#2E2A26"/><circle cx="201" cy="63" r="5" fill="#2E2A26"/>
+  <circle cx="187" cy="71" r="2.5" fill="#fff"/><circle cx="195" cy="71" r="2.5" fill="#fff"/>
+  <path d="M168 96l10-20M214 96l-8-22" stroke="#55623F" stroke-width="4"/>
+  <ellipse cx="220" cy="262" rx="110" ry="24" fill="#7D513C" opacity=".55"/>
+  <rect x="330" y="150" width="40" height="70" rx="6" fill="#7D513C"/>
+  <path d="M350 150c-30-30-10-60 0-70 10 10 30 40 0 70z" fill="#55623F"/>
+  <path d="M350 150c-35-10-45-35-38-50 15 5 35 20 38 50z" fill="#3F5E4A"/>
+  <rect x="226" y="150" width="6" height="66" fill="#48443E"/>
+  <path d="M212 150h34l-8-26h-18z" fill="#F4D58D"/>
+  <ellipse cx="229" cy="217" rx="14" ry="4" fill="#48443E"/>
+  <rect x="44" y="196" width="80" height="8" fill="#F7F1E6" opacity=".6"/>
+  <text x="8" y="292" font-family="Manrope, sans-serif" font-size="11" font-weight="800" fill="#FFFDFA">STAND-IN PHOTO</text>
+</svg>

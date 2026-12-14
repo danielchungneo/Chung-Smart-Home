@@ -1,0 +1,15 @@
+# Secrets and local junk — outputDirectory is "." so these must never upload.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+node_modules
+**/node_modules
+.vercel
+.git
+assets
+bathroom-games-spec.md
+pnpm-lock.yaml
+*.log

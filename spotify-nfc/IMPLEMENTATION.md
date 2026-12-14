@@ -1,3 +1,40 @@
+# Chung Smart Home (Vercel)
+
+This Vercel project hosts:
+
+1. **Spotify NFC → Google Home** (`/api/*`) — unchanged serverless functions below.
+2. **House Puzzle** (`/hunt/*`, `/api/hunt/*`) — Vite + React phone client for The Great Bone Heist (same Supabase DB as home-hub).
+3. **Static phone utilities** — `/shop`, `/recipe` (built from home-hub).
+
+## House Puzzle (phone)
+
+Source: `src/hunt/`. Build: `npm run build` → static `hunt/`. Design: home-hub `docs/house-puzzle.md`.
+
+Phone routes:
+
+- `/hunt/join?s=<joinToken>` — kiosk QR lands here; name + color, then `/hunt/play`
+- `/hunt/play` — the whole game: waiting, intro, steps, reveals, kiosk handoff, done
+- `/hunt/tag/<id>` — check-in screen after an NFC tap (redirected from the API)
+
+API routes (`api/hunt/*.js`, plain Node functions, no deps). Each calls a security-definer RPC with the publishable key; the phone proves who it is with the per-phone `deviceToken` it got from `join`:
+
+| Route | RPC |
+|---|---|
+| `GET /api/hunt/join?s=` | redirect to `/hunt/join?s=` |
+| `POST /api/hunt/join` | `hunt_join` |
+| `GET /api/hunt/tag?t=<id>` | redirect to `/hunt/tag/<id>` (NFC tag URL) |
+| `POST /api/hunt/tag` | `hunt_checkin` (tag) |
+| `POST /api/hunt/letters` | `hunt_checkin` (4 letters, for phones without NFC) |
+| `POST /api/hunt/puzzle` | `hunt_puzzle_solved` |
+| `POST /api/hunt/hint` | `hunt_phone_hint` |
+| `POST /api/hunt/state` | `hunt_phone_state` |
+
+The phone subscribes to the public broadcast topic `hunt:<sessionId>` (event `changed`) and refetches state; it also polls every 6 s. The final code never leaves the database.
+
+Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (home-hub project; the API reads `SUPABASE_URL`/`SUPABASE_PUBLISHABLE_KEY` first, then the `VITE_` names). Local: `npm run dev:api` (vercel dev on :3001) plus `npm run dev` (Vite proxies `/api`). Tests: `npm test`.
+
+---
+
 # Spotify NFC → Google Home
 
 Tap an NFC tag with any phone → a Spotify playlist starts on the Google Home.

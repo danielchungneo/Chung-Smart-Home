@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { PhoneStep, PianoConfig } from '../logic/game'
+import { NoteGate, QUIET_RMS, detectPitch, noteName, rms, spell } from '../logic/pitch'
+import { getProgress, setProgress } from '../storage'
+import { HintButton, HintCard, Icon, MooseSays, Placeholder } from '../ui'
+import { StepFrame } from './frame'
+
+const WHITE = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+const BLACK_AFTER = [0, 1, 3, 4, 5]
+const BARS = 14
+const QUIET_AFTER_MS = 5000
+
+type Mode = 'idle' | 'asking' | 'listening' | 'denied' | 'fallback'
+
+export function PianoPuzzle({
+  head, step, sessionId, level, onHint, onSolved, hintDisabled,
+}: {
+  head: ReactNode
+  step: PhoneStep
+  sessionId: string
+  level: number
+  onHint: () => void
+  onSolved: () => void
+  hintDisabled: boolean
+}) {
+  const cfg = step.config.piano as PianoConfig
+  const word = cfg.word.toUpperCase()
+  const [got, setGot] = useState(() => Math.min(getProgress<number>(sessionId, 'piano') ?? 0, word.length))
+  const [mode, setMode] = useState<Mode>('idle')
+  const [wrong, setWrong] = useState<string | null>(null)
+  const [quiet, setQuiet] = useState(false)
+  const show = level >= 3
+  const done = got >= word.length
+  const meter = useRef<HTMLDivElement>(null)
+  const mic = useRef<{ ctx: AudioContext; stream: MediaStream; raf: number } | null>(null)
+  const gotRef = useRef(got)
+  gotRef.current = got
+
+  useEffect(() => { setProgress(sessionId, 'piano', got) }, [sessionId, got])
+
+  const stopMic = useCallback(() => {
+    const m = mic.current
+    mic.current = null
+    if (!m) return
+    cancelAnimationFrame(m.raf)
+    m.stream.getTracks().forEach((t) => t.stop())
+    void m.ctx.close().catch(() => {})
+  }, [])
+  useEffect(() => stopMic, [stopMic])
+
+  const hear = useCallback((note: string) => {
+    const r = spell(word, gotRef.current, note)
+    gotRef.current = r.got
+    setGot(r.got)
+    setWrong(r.wrong)
+  }, [word])
+
+  useEffect(() => {
+    if (!done) return
+    stopMic()
+    const id = setTimeout(onSolved, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 600)
+    return () => clearTimeout(id)
+  }, [done, onSolved, stopMic])
+
+  async function start() {
+    setWrong(null)
+    setQuiet(false)
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMode('fallback')
+      return
+    }
+    setMode('asking')
+    // iOS only lets audio start inside the tap, so make the context before awaiting the prompt.
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const ctx = new Ctx()
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    } catch (e) {
+      void ctx.close().catch(() => {})
+      setMode((e as DOMException)?.name === 'NotFoundError' ? 'fallback' : 'denied')
+      return
+    }
+    await ctx.resume().catch(() => {})
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 2048
+    ctx.createMediaStreamSource(stream).connect(analyser)
+    const buf = new Float32Array(analyser.fftSize)
+    const gate = new NoteGate(3)
+    let lastSound = performance.now()
+    let lastFrame = 0
+    const tick = (t: number) => {
+      if (!mic.current) return
+      mic.current.raf = requestAnimationFrame(tick)
+      if (t - lastFrame < 45) return
+      lastFrame = t
+      analyser.getFloatTimeDomainData(buf)
+      const level = rms(buf)
+      const bars = meter.current?.children
+      if (bars) {
+        for (let i = 0; i < bars.length; i++) {
+          const jitter = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7)
+          ;(bars[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, level * 12 * jitter))})`
+        }
+      }
+      if (level >= QUIET_RMS) {
+        lastSound = t
+        setQuiet(false)
+      } else if (t - lastSound > QUIET_AFTER_MS) {
+        setQuiet(true)
+      }
+      const hz = detectPitch(buf, ctx.sampleRate)
+      const note = gate.feed(hz ? noteName(hz) : null)
+      if (note) hear(note)
+    }
+    mic.current = { ctx, stream, raf: requestAnimationFrame(tick) }
+    setMode('listening')
+  }
+
+  function stop() {
+    stopMic()
+    setMode('idle')
+  }
+
+  function fallback() {
+    stopMic()
+    setWrong(null)
+    setMode('fallback')
+  }
+
+  const slots = (
+    <div className="pn-slots" role="group" aria-label={`Word so far: ${word.split('').map((ch, i) => (i < got ? ch : 'blank')).join(', ')}`}>
+      {word.split('').map((ch, i) => (
+        <span key={i} className={`pn-slot${i < got ? ' on' : ''}${i === got && (mode === 'listening' || mode === 'fallback') ? ' cur' : ''}`}>
+          {i < got ? ch : ''}
+        </span>
+      ))}
+    </div>
+  )
+
+  const hints = (
+    <div className="p-hints" aria-live="polite">
+      {show ? (
+        <HintCard label="Show me how" final>
+          The word is <b>{word}</b>. Play these notes in order:
+          <div className="pn-seq" aria-label={`Play ${word.split('').join(', ')}`}>
+            {word.split('').map((ch, i) => (
+              <span key={i} style={{ display: 'contents' }}>
+                {i ? <span className="pn-seq-a" aria-hidden="true">→</span> : null}
+                <span className={`pn-seq-n${i < got ? ' done' : i === got ? ' next' : ''}`}>{ch}</span>
+              </span>
+            ))}
+          </div>
+          {mode === 'fallback' ? null : (
+            <span className="pn-seq-t">Next note: <b>{word[got] ?? 'done'}</b>. No piano? Tap “Play on screen”.</span>
+          )}
+        </HintCard>
+      ) : (
+        step.playHints.slice(0, level).map((t, i) => <HintCard key={i} label={`Hint ${i + 1}`}>{t}</HintCard>)
+      )}
+    </div>
+  )
+
+  const hintBtn = (block?: boolean) => (show ? null : <HintButton level={level} max={3} onHint={onHint} disabled={hintDisabled} block={block} />)
+  const status = done ? 'You spelled it!'
+    : wrong ? <span className="bad">Heard {wrong}. Not that one, but your letters are safe. Letter {got + 1} is still waiting.</span>
+      : quiet ? <span className="bad">Too quiet. Play a bit louder, or hold the phone near the piano.</span>
+        : mode === 'asking' ? 'Allow the microphone when your phone asks.'
+          : `Listening for letter ${got + 1}… play one note and let it ring.`
+
+  let body: ReactNode = null
+  let foot: ReactNode = null
+  if (mode === 'idle') {
+    body = (
+      <div className="p-card p-card-row">
+        <Icon name="mic" size={32} className="ink-fjord" />
+        <span>Your phone listens to the piano for each note. Nothing is recorded or sent anywhere.</span>
+      </div>
+    )
+    foot = (
+      <>
+        <button className="btn btn-primary btn-lg btn-block" onClick={start}><Icon name="mic" size={24} />Start listening</button>
+        <div className="p-row">
+          <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
+          {hintBtn()}
+        </div>
+      </>
+    )
+  } else if (mode === 'listening' || mode === 'asking') {
+    body = (
+      <div className="p-card" style={{ textAlign: 'center' }}>
+        <div className="meter" ref={meter} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</div>
+        <div className="pn-status" role="status" aria-live="polite">{status}</div>
+      </div>
+    )
+    foot = (
+      <>
+        <button className="btn btn-secondary btn-block" onClick={stop}>Stop listening</button>
+        <div className="p-row">
+          <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
+          {hintBtn()}
+        </div>
+      </>
+    )
+  } else if (mode === 'denied') {
+    body = (
+      <>
+        <div className="p-banner alert" role="alert"><Icon name="micoff" />The microphone is off for this page.</div>
+        <div className="p-card">
+          <b>To turn it on</b>
+          <ol>
+            <li>iPhone: tap <b>aA</b> in the address bar → Website Settings → Microphone → Allow.</li>
+            <li>Android: tap the lock icon → Permissions → Microphone.</li>
+          </ol>
+        </div>
+      </>
+    )
+    foot = (
+      <>
+        <button className="btn btn-primary btn-lg btn-block" onClick={start}>Try the mic again</button>
+        <div className="p-row">
+          <button className="btn btn-secondary" onClick={fallback}>Play on screen</button>
+          {hintBtn()}
+        </div>
+      </>
+    )
+  } else {
+    body = (
+      <>
+        <div className="pn-say" role="status" aria-live="polite">
+          {done ? 'You spelled it!' : wrong ? <span className="bad">{wrong} isn’t it. Your letters are safe.</span> : 'Tap the keys. Play along on the real piano if you like.'}
+        </div>
+        <div className="pn-keys" role="group" aria-label="Piano keys, one octave">
+          {WHITE.map((n) => {
+            const hl = show && n === word[got]
+            return (
+              <button key={n} className={hl ? 'pn-key hl' : 'pn-key'} onClick={() => hear(n)} aria-label={hl ? `${n}, next note` : n} disabled={done}>
+                {n}
+              </button>
+            )
+          })}
+          {BLACK_AFTER.map((i) => <span key={i} className="pn-black" style={{ left: `calc(${i + 1} * (100% / 7) - 14px)` }} aria-hidden="true" />)}
+        </div>
+      </>
+    )
+    foot = (
+      <>
+        {hintBtn(true)}
+        <button className="btn btn-ghost btn-block" onClick={start}>Use the mic instead</button>
+      </>
+    )
+  }
+
+  return (
+    <StepFrame head={head} foot={done ? null : foot}>
+      {show && mode === 'fallback' ? null : (
+        <MooseSays>{cfg.clue}{cfg.placeholder ? <Placeholder text={`Word TBD: ${word}`} /> : null}</MooseSays>
+      )}
+      {slots}
+      {mode === 'fallback' ? <>{body}{hints}</> : <>{hints}{body}</>}
+    </StepFrame>
+  )
+}

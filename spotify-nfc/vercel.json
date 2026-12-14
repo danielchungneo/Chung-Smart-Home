@@ -1,5 +1,14 @@
 {
+  "buildCommand": "npm run build",
+  "outputDirectory": ".",
+  "installCommand": "npm install",
   "functions": {
     "api/play.js": { "maxDuration": 30 }
-  }
+  },
+  "rewrites": [
+    { "source": "/hunt", "destination": "/hunt/index.html" },
+    { "source": "/hunt/(.*)", "destination": "/hunt/index.html" },
+    { "source": "/bathroom-art", "destination": "/hunt/index.html" },
+    { "source": "/bathroom-art/(.*)", "destination": "/hunt/index.html" }
+  ]
 }

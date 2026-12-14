@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "npm run dev --prefix spotify-nfc",
-    "deploy": "vercel",
-    "deploy:prod": "vercel --prod"
+    "build": "npm run build --prefix spotify-nfc",
+    "deploy": "npm run build && vercel",
+    "deploy:prod": "npm run build && vercel --prod"
   }
 }

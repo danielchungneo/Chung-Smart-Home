@@ -3,8 +3,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vercel dev --listen 3000",
+    "dev": "vite --host --port 3000",
+    "dev:api": "vercel dev --listen 3001",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host --port 3000",
+    "test": "vitest run",
     "deploy": "npm run deploy --prefix ..",
     "deploy:prod": "npm run deploy:prod --prefix .."
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "@supabase/supabase-js": "^2.81.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "^6.30.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "vitest": "^2.1.9"
   }
 }
