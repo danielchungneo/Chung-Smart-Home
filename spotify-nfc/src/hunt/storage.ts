@@ -45,6 +45,10 @@ export function setProgress(sid: string, key: string, value: unknown) {
   write(`hunt.p.${sid}.${key}`, value)
 }
 
+/** Piano mic loudness gate (RMS). Device-wide so you can dial it in once per phone. */
+export const getPianoQuietRms = () => read<number>('hunt.piano.quietRms')
+export const setPianoQuietRms = (v: number) => write('hunt.piano.quietRms', v)
+
 /** Solves and hint presses made while offline, replayed in order when the phone reconnects. */
 export type QueuedAction =
   | { kind: 'puzzle'; sessionId: string; step: number; phase: string | null }

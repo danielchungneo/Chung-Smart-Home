@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { MicNoteTestingPage } from './hunt/dev/MicNoteTesting'
 import { HuntApp } from './hunt/HuntApp'
 import { BathroomArt } from './pages/BathroomArt'
 import { BathroomArtGallery } from './pages/BathroomArtGallery'
@@ -36,6 +37,7 @@ export function App() {
 
   // The house hunt is its own full-screen phone app with its own palette.
   if (pathname === '/hunt' || pathname.startsWith('/hunt/')) return <HuntApp />
+  if (pathname === '/dev/mic-note-testing') return <MicNoteTestingPage />
 
   return (
     <div className="app-shell app-shell-phone">

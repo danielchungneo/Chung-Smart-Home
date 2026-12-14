@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, canMove, isWon, nextMove, solve, type Piece, type SlideConfig } from './slide'
+import { TRASH_SLIDE, applyMove, canMove, isWon, nextMove, solve, type Piece, type SlideConfig } from './slide'
 
 const CRATE: SlideConfig = {
   w: 5,
@@ -40,5 +40,22 @@ describe('crate puzzle solver', () => {
     const won = CRATE.pieces.map((p, i) => (i === 0 ? { ...p, x: 2, y: 4 } : p))
     expect(solve(CRATE, won)).toEqual([])
     expect(nextMove(CRATE, won)).toBeNull()
+  })
+})
+
+describe('trash dig puzzle', () => {
+  it('walkthrough drops the puzzle box in the bin', () => {
+    const path = TRASH_SLIDE.walkthrough!
+    expect(path).toHaveLength(38)
+    const end = path.reduce<Piece[]>((ps, m) => {
+      expect(canMove(TRASH_SLIDE, ps, m.i, m.mx, m.my)).toBe(true)
+      return applyMove(ps, m)
+    }, TRASH_SLIDE.pieces)
+    expect(isWon(TRASH_SLIDE, end)).toBe(true)
+  })
+
+  it('blocks moves into wall cells', () => {
+    expect(canMove(TRASH_SLIDE, TRASH_SLIDE.pieces, 0, -1, 0)).toBe(false)
+    expect(canMove(TRASH_SLIDE, TRASH_SLIDE.pieces, 0, 0, 1)).toBe(true)
   })
 })

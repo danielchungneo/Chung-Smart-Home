@@ -101,27 +101,57 @@ export function RevealScreen({ state, reveal, onNext }: { state: PhoneState; rev
     )
   }
   const done = state.steps.find((s) => s.n === reveal.done) as PhoneStep
-  const scroll = done.type === 'slide'
+  const trashSlide = done.type === 'slide' && done.config.slide?.theme === 'trash'
+  const crateSlide = done.type === 'slide' && !trashSlide
+  const unlockTrashDig = next.type === 'slide' && next.config.slide?.theme === 'trash'
+  const unlockCrate = next.type === 'slide' && !unlockTrashDig
+
+  let clueClass = 'p-nextclue paper'
+  let clueLabel = `Next clue · step ${next.n}`
+  let clueBody = next.clue
+  let cta = 'Got it, go'
+  if (trashSlide) {
+    clueClass = 'p-nextclue torn'
+    clueLabel = 'You pulled this from the trash'
+    clueBody = 'You found a torn photo — but the pieces are still mixed up. Put it back together.'
+    cta = 'Open the torn photo puzzle'
+  } else if (crateSlide) {
+    clueClass = 'p-nextclue scroll'
+    clueLabel = 'The scroll says'
+    clueBody = next.clue
+    cta = next.type === 'jigsaw' ? 'Open the photo puzzle' : 'Got it, go'
+  } else if (unlockTrashDig) {
+    clueBody = 'Puzzle unlocked: dig through the trash. Slide the scraps until the puzzle box drops into the can.'
+    cta = 'Open the trash dig'
+  } else if (unlockCrate) {
+    clueBody = 'Puzzle unlocked: Moose’s crate. Slide the scroll out to get the next clue.'
+    cta = 'Open the crate puzzle'
+  } else if (next.type === 'jigsaw') {
+    cta = 'Open the photo puzzle'
+  }
+
   return (
     <>
       <TopBar state={state} />
       <div className="p-body">
         <div className="p-kicker">{done.tag ? `Got it! ${done.tag}` : 'Solved!'}</div>
-        <h1 className="p-h1">Step {done.n} of {total} done</h1>
+        <h1 className="p-h1">
+          {trashSlide ? 'Torn photo recovered' : `Step ${done.n} of ${total} done`}
+        </h1>
         {done.type === 'jigsaw' && done.config.diff?.found ? (
           <div className="p-banner ok"><Icon name="piano" />{done.config.diff.found}</div>
         ) : null}
-        {!scroll && done.beat ? <MooseSays who="Moose’s confession">{done.beat}</MooseSays> : null}
-        <div className={scroll ? 'p-nextclue scroll' : 'p-nextclue paper'}>
-          <div className="label">{scroll ? 'The scroll says' : `Next clue · step ${next.n}`}</div>
-          <p>{next.type === 'slide' ? 'Puzzle unlocked: Moose’s crate. Slide the scroll out to get the next clue.' : next.clue}</p>
+        {(trashSlide || done.type !== 'slide') && done.beat ? (
+          <MooseSays who="Moose’s confession">{done.beat}</MooseSays>
+        ) : null}
+        <div className={clueClass}>
+          <div className="label">{clueLabel}</div>
+          <p>{clueBody}</p>
         </div>
         <p className="p-small">Saved on every phone and on the hub.</p>
       </div>
       <div className="p-foot">
-        <button className="btn btn-gold btn-lg btn-block" onClick={onNext}>
-          {next.type === 'slide' ? 'Open the crate puzzle' : next.type === 'jigsaw' ? 'Open the photo puzzle' : 'Got it, go'}
-        </button>
+        <button className="btn btn-gold btn-lg btn-block" onClick={onNext}>{cta}</button>
       </div>
     </>
   )

@@ -4,9 +4,30 @@ import { getProgress, setProgress } from '../storage'
 import { HintButton, HintCard, Icon } from '../ui'
 import { StepFrame, useFit } from './frame'
 
-interface Saved { placed: boolean[]; applied: number }
+/** board[slot] = piece id, or null if empty. Piece id matches its correct slot. */
+interface Saved { board: (number | null)[]; applied: number }
 
 const TRAY = 64
+
+function emptyBoard(count: number): (number | null)[] {
+  return Array(count).fill(null)
+}
+
+function loadSaved(sessionId: string, count: number): Saved {
+  const raw = getProgress<Saved & { placed?: boolean[] }>(sessionId, 'jig')
+  if (!raw) return { board: emptyBoard(count), applied: 0 }
+  if (Array.isArray(raw.board) && raw.board.length === count) {
+    return { board: raw.board, applied: raw.applied ?? 0 }
+  }
+  // Migrate old boolean[] progress (true meant piece i locked in slot i).
+  if (Array.isArray(raw.placed) && raw.placed.length === count) {
+    return {
+      board: raw.placed.map((on, i) => (on ? i : null)),
+      applied: raw.applied ?? 0,
+    }
+  }
+  return { board: emptyBoard(count), applied: 0 }
+}
 
 export function JigsawPuzzle({
   head, step, sessionId, level, onHint, onPeek, onSolved, hintDisabled,
@@ -22,28 +43,33 @@ export function JigsawPuzzle({
 }) {
   const cfg = step.config.jigsaw as JigsawConfig
   const count = cfg.cols * cfg.rows
-  const [saved, setSaved] = useState<Saved>(() => getProgress<Saved>(sessionId, 'jig') ?? { placed: Array(count).fill(false), applied: 0 })
+  const [saved, setSaved] = useState<Saved>(() => loadSaved(sessionId, count))
   const [sel, setSel] = useState<number | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [peek, setPeek] = useState(false)
   const cell = useFit(82, cfg.cols, 44)
-  const { placed } = saved
-  const solved = placed.every(Boolean)
-  const left = placed.filter((p) => !p).length
-  const target = level >= 2 && !solved ? placed.findIndex((p) => !p) : -1
+  const { board } = saved
+  const solved = board.every((p, i) => p === i)
+  const onBoard = board.filter((p) => p != null).length
+  const loose = count - onBoard
+  const target = level >= 2 && !solved ? board.findIndex((p, i) => p !== i) : -1
 
   useEffect(() => { setProgress(sessionId, 'jig', saved) }, [sessionId, saved])
 
-  // "Show me how": every press from the last rung drops one more piece in for the team.
+  // "Show me how": every press from the last rung drops one more correct piece in for the team.
   useEffect(() => {
     if (level < 3 || level <= saved.applied) return
     setSaved((s) => {
-      const next = [...s.placed]
+      const next = [...s.board]
       for (let k = Math.max(s.applied, 2); k < level; k++) {
-        const i = next.findIndex((p) => !p)
-        if (i >= 0) next[i] = true
+        const slot = next.findIndex((p, i) => p !== i)
+        if (slot < 0) break
+        const piece = slot
+        const from = next.indexOf(piece)
+        if (from >= 0 && from !== slot) next[from] = null
+        next[slot] = piece
       }
-      return { placed: next, applied: level }
+      return { board: next, applied: level }
     })
     setSel(null)
     setMsg(null)
@@ -55,15 +81,22 @@ export function JigsawPuzzle({
     return () => clearTimeout(id)
   }, [solved, onSolved])
 
-  function place(piece: number, slot: number) {
-    if (placed[slot]) return
-    if (piece === slot) {
-      setSaved((s) => ({ ...s, placed: s.placed.map((p, i) => p || i === slot) }))
-      setMsg(null)
-    } else {
-      setMsg('Not quite. That piece belongs somewhere else.')
-    }
+  function place(piece: number, toSlot: number) {
+    setSaved((s) => {
+      const next = [...s.board]
+      const fromSlot = next.indexOf(piece)
+      if (fromSlot === toSlot) return s
+      const displaced = next[toSlot]
+      if (fromSlot >= 0) {
+        next[fromSlot] = displaced
+        next[toSlot] = piece
+      } else {
+        next[toSlot] = piece
+      }
+      return { ...s, board: next }
+    })
     setSel(null)
+    setMsg(null)
   }
 
   const bg = (i: number, size: number): CSSProperties => ({
@@ -73,7 +106,7 @@ export function JigsawPuzzle({
   })
 
   const dragged = useRef(false)
-  function onPiecePointerDown(e: PointerEvent<HTMLButtonElement>, i: number) {
+  function onPiecePointerDown(e: PointerEvent<HTMLButtonElement>, piece: number) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const start = { x: e.clientX, y: e.clientY }
     let ghost: HTMLDivElement | null = null
@@ -81,7 +114,7 @@ export function JigsawPuzzle({
       if (!ghost && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 8) {
         ghost = document.createElement('div')
         ghost.className = 'jg-ghost'
-        Object.assign(ghost.style, { width: `${cell}px`, height: `${cell}px`, ...bg(i, cell) })
+        Object.assign(ghost.style, { width: `${cell}px`, height: `${cell}px`, ...bg(piece, cell) })
         document.querySelector('.hh')?.appendChild(ghost)
       }
       if (ghost) {
@@ -97,7 +130,7 @@ export function JigsawPuzzle({
       ghost.remove()
       dragged.current = true
       const slot = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-jslot]')
-      if (slot) place(i, Number(slot.dataset.jslot))
+      if (slot) place(piece, Number(slot.dataset.jslot))
       else setMsg(null)
     }
     document.addEventListener('pointermove', move)
@@ -105,13 +138,27 @@ export function JigsawPuzzle({
     document.addEventListener('pointercancel', up)
   }
 
-  function pick(i: number) {
+  function pick(piece: number) {
     if (dragged.current) {
       dragged.current = false
       return
     }
-    setSel((s) => (s === i ? null : i))
+    setSel((s) => (s === piece ? null : piece))
     setMsg(null)
+  }
+
+  function onSlotClick(slot: number) {
+    const occupant = board[slot]
+    if (sel != null) {
+      place(sel, slot)
+      return
+    }
+    if (occupant != null) {
+      setSel(occupant)
+      setMsg(null)
+      return
+    }
+    setMsg('Pick a piece from the tray first.')
   }
 
   function togglePeek() {
@@ -121,8 +168,10 @@ export function JigsawPuzzle({
 
   const hintCard = solved || level < 1 ? null
     : level >= 3 ? <HintCard label="Show me how" final>Moose put the next piece in for you. The glowing spot shows where the next one goes.</HintCard>
-      : level >= 2 ? <HintCard label="Hint 2">The glowing piece in the tray goes in the glowing spot on the board.</HintCard>
+      : level >= 2 ? <HintCard label="Hint 2">The glowing piece goes in the glowing spot on the board.</HintCard>
         : <HintCard label="Hint 1">{step.hints[0]}</HintCard>
+
+  const trayPieces = cfg.tray.filter((i) => !board.includes(i))
 
   return (
     <StepFrame
@@ -138,7 +187,7 @@ export function JigsawPuzzle({
     >
       <p className="p-text" style={{ marginBottom: 8 }}>{step.clue}</p>
       <div className="jg-meta">
-        <span>{count - left} of {count} placed</span>
+        <span>{onBoard} of {count} placed</span>
         {cfg.placeholder ? <span className="placeholder-tag">Stand-in photo</span> : null}
       </div>
       <div
@@ -151,31 +200,39 @@ export function JigsawPuzzle({
         role="group"
         aria-label={`Photo board, ${cfg.cols} columns by ${cfg.rows} rows`}
       >
-        {placed.map((on, i) => (
-          <button
-            key={i}
-            data-jslot={i}
-            className={`jg-slot${on ? ' on' : ''}${target === i ? ' target' : ''}`}
-            style={on ? bg(i, cell) : undefined}
-            aria-label={`Row ${Math.floor(i / cfg.cols) + 1}, column ${(i % cfg.cols) + 1}${on ? ', placed' : ', empty'}`}
-            aria-disabled={on || undefined}
-            onClick={() => {
-              if (on) return
-              if (sel == null) setMsg('Pick a piece from the tray first.')
-              else place(sel, i)
-            }}
-          />
-        ))}
+        {board.map((piece, i) => {
+          const wrong = piece != null && piece !== i
+          const correct = piece === i
+          const hintPiece = target >= 0 && piece === target && wrong
+          return (
+            <button
+              key={i}
+              data-jslot={i}
+              className={`jg-slot${piece != null ? ' on' : ''}${wrong ? ' wrong' : ''}${correct ? ' ok' : ''}${target === i ? ' target' : ''}${hintPiece ? ' hint-piece' : ''}${sel != null && piece === sel ? ' sel' : ''}`}
+              style={piece != null ? bg(piece, cell) : undefined}
+              aria-label={`Row ${Math.floor(i / cfg.cols) + 1}, column ${(i % cfg.cols) + 1}${piece == null ? ', empty' : wrong ? ', wrong piece' : ', correct'}`}
+              onPointerDown={piece != null ? (e) => onPiecePointerDown(e, piece) : undefined}
+              onClick={() => {
+                if (dragged.current) {
+                  dragged.current = false
+                  return
+                }
+                onSlotClick(i)
+              }}
+            />
+          )
+        })}
       </div>
       <div className="jg-msg" role="status" aria-live="polite">
         {solved ? <b className="good">Photo rebuilt!</b>
           : msg ? <span className="bad">{msg}</span>
-            : sel != null ? `Now tap where piece ${sel + 1} goes.`
-              : 'Drag a piece onto the board, or tap a piece then tap a spot.'}
+            : sel != null ? `Now tap where piece ${sel + 1} goes — wrong spots are fine.`
+              : loose === 0 ? 'Looks off — drag or tap pieces to swap them around.'
+                : 'Drag a piece onto the board, or tap a piece then tap a spot.'}
       </div>
       {hintCard}
       <div className="jg-tray" aria-label="Loose pieces">
-        {cfg.tray.filter((i) => !placed[i]).map((i) => (
+        {trayPieces.map((i) => (
           <button
             key={i}
             className={`jg-piece${sel === i ? ' sel' : ''}${target === i ? ' hint' : ''}`}
@@ -186,7 +243,7 @@ export function JigsawPuzzle({
             onClick={() => pick(i)}
           />
         ))}
-        {left ? null : <span className="empty">All pieces placed.</span>}
+        {loose ? null : <span className="empty">All pieces placed — rearrange on the board.</span>}
       </div>
     </StepFrame>
   )

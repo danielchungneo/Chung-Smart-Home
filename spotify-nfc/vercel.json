@@ -9,6 +9,7 @@
     { "source": "/hunt", "destination": "/hunt/index.html" },
     { "source": "/hunt/(.*)", "destination": "/hunt/index.html" },
     { "source": "/bathroom-art", "destination": "/hunt/index.html" },
-    { "source": "/bathroom-art/(.*)", "destination": "/hunt/index.html" }
+    { "source": "/bathroom-art/(.*)", "destination": "/hunt/index.html" },
+    { "source": "/dev/mic-note-testing", "destination": "/hunt/index.html" }
   ]
 }

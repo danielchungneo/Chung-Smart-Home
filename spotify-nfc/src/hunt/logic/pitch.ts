@@ -3,7 +3,14 @@
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
-export const QUIET_RMS = 0.012
+/** Default loudness gate for mic note detection. Lower = more sensitive (hears quieter piano). */
+export const DEFAULT_QUIET_RMS = 0.004
+/** @deprecated Use DEFAULT_QUIET_RMS */
+export const QUIET_RMS = DEFAULT_QUIET_RMS
+
+export const QUIET_RMS_MIN = 0.001
+export const QUIET_RMS_MAX = 0.03
+
 const MIN_HZ = 60
 const MAX_HZ = 1500
 
@@ -13,9 +20,14 @@ export function rms(buf: Float32Array) {
   return Math.sqrt(sum / buf.length)
 }
 
+export function clampQuietRms(v: number) {
+  if (!Number.isFinite(v)) return DEFAULT_QUIET_RMS
+  return Math.min(QUIET_RMS_MAX, Math.max(QUIET_RMS_MIN, v))
+}
+
 /** Fundamental frequency in Hz, or null when the sound is too quiet or has no clear pitch. */
-export function detectPitch(buf: Float32Array, sampleRate: number): number | null {
-  if (rms(buf) < QUIET_RMS) return null
+export function detectPitch(buf: Float32Array, sampleRate: number, minRms = DEFAULT_QUIET_RMS): number | null {
+  if (rms(buf) < minRms) return null
   const n = buf.length
   const minLag = Math.floor(sampleRate / MAX_HZ)
   const maxLag = Math.min(Math.floor(sampleRate / MIN_HZ), n - 1)

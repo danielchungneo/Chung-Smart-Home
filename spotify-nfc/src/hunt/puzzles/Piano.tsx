@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PhoneStep, PianoConfig } from '../logic/game'
-import { NoteGate, QUIET_RMS, detectPitch, noteName, rms, spell } from '../logic/pitch'
-import { getProgress, setProgress } from '../storage'
+import {
+  DEFAULT_QUIET_RMS,
+  NoteGate,
+  QUIET_RMS_MAX,
+  QUIET_RMS_MIN,
+  clampQuietRms,
+  detectPitch,
+  noteName,
+  rms,
+  spell,
+} from '../logic/pitch'
+import { getPianoQuietRms, getProgress, setPianoQuietRms, setProgress } from '../storage'
 import { HintButton, HintCard, Icon, MooseSays, Placeholder } from '../ui'
 import { StepFrame } from './frame'
 
@@ -11,6 +21,25 @@ const BARS = 14
 const QUIET_AFTER_MS = 5000
 
 type Mode = 'idle' | 'asking' | 'listening' | 'denied' | 'fallback'
+
+/** Slider 100 = most sensitive (lowest RMS gate). Log-mapped across the allowed range. */
+function rmsToSlider(v: number) {
+  const lo = Math.log(QUIET_RMS_MIN)
+  const hi = Math.log(QUIET_RMS_MAX)
+  const t = (Math.log(clampQuietRms(v)) - lo) / (hi - lo)
+  return Math.round((1 - t) * 100)
+}
+
+function sliderToRms(s: number) {
+  const t = 1 - Math.min(100, Math.max(0, s)) / 100
+  const lo = Math.log(QUIET_RMS_MIN)
+  const hi = Math.log(QUIET_RMS_MAX)
+  return clampQuietRms(Math.exp(lo + t * (hi - lo)))
+}
+
+function fmtRms(v: number) {
+  return v.toFixed(3)
+}
 
 export function PianoPuzzle({
   head, step, sessionId, level, onHint, onSolved, hintDisabled,
@@ -29,14 +58,20 @@ export function PianoPuzzle({
   const [mode, setMode] = useState<Mode>('idle')
   const [wrong, setWrong] = useState<string | null>(null)
   const [quiet, setQuiet] = useState(false)
+  const [quietRms, setQuietRms] = useState(() => clampQuietRms(getPianoQuietRms() ?? DEFAULT_QUIET_RMS))
   const show = level >= 3
   const done = got >= word.length
   const meter = useRef<HTMLDivElement>(null)
+  const levelRef = useRef<HTMLSpanElement>(null)
+  const heardRef = useRef<HTMLSpanElement>(null)
   const mic = useRef<{ ctx: AudioContext; stream: MediaStream; raf: number } | null>(null)
   const gotRef = useRef(got)
+  const quietRmsRef = useRef(quietRms)
   gotRef.current = got
+  quietRmsRef.current = quietRms
 
   useEffect(() => { setProgress(sessionId, 'piano', got) }, [sessionId, got])
+  useEffect(() => { setPianoQuietRms(quietRms) }, [quietRms])
 
   const stopMic = useCallback(() => {
     const m = mic.current
@@ -62,9 +97,15 @@ export function PianoPuzzle({
     return () => clearTimeout(id)
   }, [done, onSolved, stopMic])
 
+  function onSensitivity(s: number) {
+    setQuietRms(sliderToRms(s))
+  }
+
   async function start() {
     setWrong(null)
     setQuiet(false)
+    if (levelRef.current) levelRef.current.textContent = '—'
+    if (heardRef.current) heardRef.current.textContent = '—'
     if (!navigator.mediaDevices?.getUserMedia) {
       setMode('fallback')
       return
@@ -89,6 +130,7 @@ export function PianoPuzzle({
     const gate = new NoteGate(3)
     let lastSound = performance.now()
     let lastFrame = 0
+    let lastHeard: string | null = null
     const tick = (t: number) => {
       if (!mic.current) return
       mic.current.raf = requestAnimationFrame(tick)
@@ -96,21 +138,28 @@ export function PianoPuzzle({
       lastFrame = t
       analyser.getFloatTimeDomainData(buf)
       const level = rms(buf)
+      const gateRms = quietRmsRef.current
       const bars = meter.current?.children
       if (bars) {
+        // Scale so the gate sits ~1/3 up the meter — crossing it is obvious.
+        const scale = 1 / Math.max(gateRms * 3, 0.001)
         for (let i = 0; i < bars.length; i++) {
           const jitter = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7)
-          ;(bars[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, level * 12 * jitter))})`
+          ;(bars[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, level * scale * jitter))})`
         }
       }
-      if (level >= QUIET_RMS) {
+      if (levelRef.current) levelRef.current.textContent = fmtRms(level)
+      if (level >= gateRms) {
         lastSound = t
         setQuiet(false)
       } else if (t - lastSound > QUIET_AFTER_MS) {
         setQuiet(true)
       }
-      const hz = detectPitch(buf, ctx.sampleRate)
-      const note = gate.feed(hz ? noteName(hz) : null)
+      const hz = detectPitch(buf, ctx.sampleRate, gateRms)
+      const named = hz ? noteName(hz) : null
+      const note = gate.feed(named)
+      if (named) lastHeard = named
+      if (heardRef.current) heardRef.current.textContent = lastHeard ?? '—'
       if (note) hear(note)
     }
     mic.current = { ctx, stream, raf: requestAnimationFrame(tick) }
@@ -164,9 +213,34 @@ export function PianoPuzzle({
   const hintBtn = (block?: boolean) => (show ? null : <HintButton level={level} max={3} onHint={onHint} disabled={hintDisabled} block={block} />)
   const status = done ? 'You spelled it!'
     : wrong ? <span className="bad">Heard {wrong}. Not that one, but your letters are safe. Letter {got + 1} is still waiting.</span>
-      : quiet ? <span className="bad">Too quiet. Play a bit louder, or hold the phone near the piano.</span>
+      : quiet ? <span className="bad">Too quiet. Play louder, hold the phone nearer, or turn Sensitivity up.</span>
         : mode === 'asking' ? 'Allow the microphone when your phone asks.'
           : `Listening for letter ${got + 1}… play one note and let it ring.`
+
+  const tune = (
+    <div className="pn-tune">
+      <div className="pn-tune-readout" aria-live="off">
+        <span>Level <b ref={levelRef}>—</b></span>
+        <span>Gate <b>{fmtRms(quietRms)}</b></span>
+        <span>Heard <b ref={heardRef}>—</b></span>
+      </div>
+      <label className="pn-tune-slider">
+        <span className="pn-tune-label">Sensitivity</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={rmsToSlider(quietRms)}
+          onChange={(e) => onSensitivity(Number(e.target.value))}
+          aria-valuetext={`${rmsToSlider(quietRms)} percent, gate ${fmtRms(quietRms)}`}
+        />
+        <span className="pn-tune-ends" aria-hidden="true">
+          <span>Less noise</span>
+          <span>More sensitive</span>
+        </span>
+      </label>
+    </div>
+  )
 
   let body: ReactNode = null
   let foot: ReactNode = null
@@ -191,6 +265,7 @@ export function PianoPuzzle({
       <div className="p-card" style={{ textAlign: 'center' }}>
         <div className="meter" ref={meter} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</div>
         <div className="pn-status" role="status" aria-live="polite">{status}</div>
+        {mode === 'listening' ? tune : null}
       </div>
     )
     foot = (
