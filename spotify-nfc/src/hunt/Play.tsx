@@ -147,13 +147,6 @@ function StepScreen({
       ) : null}
     </>
   )
-  const head = (title?: string, kind?: string) => (
-    <>
-      {banners}
-      {kind ? <div className="p-kicker">{kind}</div> : null}
-      <h1 className="p-h1">{title ?? step.title}</h1>
-    </>
-  )
   const hints = (
     <div className="p-hints" aria-live="polite">
       {textHintCards(ladder.list, level).map((c, i) => <HintCard key={i} label={c.label} final={c.final}>{c.text}</HintCard>)}

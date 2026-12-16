@@ -178,12 +178,6 @@ function SandboxStep({
   const [lockBusy, setLockBusy] = useState(false)
   const lockCode = step.config.piano?.lockCode ?? '9254'
 
-  const head = (title?: string, kind?: string) => (
-    <>
-      {kind ? <div className="p-kicker">{kind}</div> : null}
-      <h1 className="p-h1">{title ?? step.title}</h1>
-    </>
-  )
   const hints = (
     <div className="p-hints" aria-live="polite">
       {textHintCards(ladder.list, hint).map((c, i) => <HintCard key={i} label={c.label} final={c.final}>{c.text}</HintCard>)}
