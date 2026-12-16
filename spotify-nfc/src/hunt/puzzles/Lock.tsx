@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { PhoneStep } from '../logic/game'
-import { HintButton, HintCard, MooseSays } from '../ui'
+import { HintButton, HintCard, MooseSays, RoomPhoto } from '../ui'
 import { StepFrame } from './frame'
 
 export type Suit = 'spades' | 'hearts' | 'diamonds' | 'clubs'
@@ -21,7 +21,7 @@ const SUIT_CLASS: Record<Suit, string> = {
 
 /** 4-digit piano lock: each box is labeled with a suit matching the cards hidden in the room. */
 export function LockPuzzle({
-  head, step, level, onHint, onSubmit, hintDisabled, busy,
+  head, step, level, onHint, onSubmit, hintDisabled, busy, photoUrl,
 }: {
   head: ReactNode
   step: PhoneStep
@@ -30,6 +30,8 @@ export function LockPuzzle({
   onSubmit: (code: string) => Promise<'ok' | 'wrong' | 'error'>
   hintDisabled?: boolean
   busy?: boolean
+  /** Rebuilt room photo — differences vs real life mark where the suit cards are hidden. */
+  photoUrl?: string
 }) {
   const cfg = step.config.piano!
   const suits = (cfg.suits?.length === 4 ? cfg.suits : ['spades', 'diamonds', 'clubs', 'hearts']) as Suit[]
@@ -86,7 +88,17 @@ export function LockPuzzle({
       head={head}
       foot={level < Math.max(1, hints.length) ? <HintButton level={level} max={Math.max(1, hints.length)} onHint={onHint} disabled={hintDisabled} block /> : null}
     >
-      <MooseSays>{cfg.lockClue ?? 'The cards you found are the combination. Match each digit to its suit.'}</MooseSays>
+      <MooseSays>
+        {cfg.lockClue
+          ?? 'Looks like there’s a code needed to unlock another clue. I bet there are more secrets in this room to find.'}
+      </MooseSays>
+      {photoUrl ? (
+        <RoomPhoto
+          src={photoUrl}
+          caption=""
+          alt="Photo of the music room"
+        />
+      ) : null}
       <div className="p-hints" aria-live="polite">{cards}</div>
       <form className={`lk-form${wrong ? ' shake' : ''}`} key={shake} onSubmit={(e) => void submit(e)} aria-label="Piano combination">
         <div className="lk-row" role="group" aria-label="Four digit code">

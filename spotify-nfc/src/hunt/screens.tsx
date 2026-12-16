@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { checkinCopy, currentStep, fmtClock, type CheckinResult, type PhoneState, type PhoneStep, type Reveal } from './logic/game'
-import { CenterScreen, Coaster, Icon, Moose, MooseSays, Rich, Timer, TopBar } from './ui'
+import { CenterScreen, ClueStickerTutorial, Coaster, Icon, Moose, MooseSays, Rich, Timer, TopBar } from './ui'
 
 export function NotStarted({ onRetry }: { onRetry: () => void }) {
   return (
@@ -8,7 +8,7 @@ export function NotStarted({ onRetry }: { onRetry: () => void }) {
       icon="clock"
       tone="warn"
       title="No hunt running yet"
-      text="Moose hasn’t stolen anything today. Tap “Start the hunt” on the hub, then scan the new code."
+      text="Moose hasn’t lost his bone today. Tap “Start the hunt” on the hub, then scan the new code."
       foot={<button className="btn btn-primary btn-block" onClick={onRetry}>Try again</button>}
     />
   )
@@ -61,17 +61,9 @@ export function Intro({ state, onGo }: { state: PhoneState; onGo: () => void }) 
     <>
       <TopBar state={state} />
       <div className="p-body">
-        <div className="p-kicker">Case file #{state.hunt.no}</div>
         <h1 className="p-h1">{state.hunt.title}</h1>
-        {state.hunt.content.intro ? <MooseSays who="A note from Moose">{state.hunt.content.intro}</MooseSays> : null}
-        <div className="p-card">
-          <b>How it works</b>
-          <ol>
-            <li>Read the clue here.</li>
-            <li>Find the spot and tap its tag, or solve the puzzle.</li>
-            <li>{state.session.stepCount} steps. The last one ends at the hub.</li>
-          </ol>
-        </div>
+        {state.hunt.content.intro ? <MooseSays who="Moose">{state.hunt.content.intro}</MooseSays> : null}
+        <ClueStickerTutorial />
       </div>
       <div className="p-foot">
         <button className="btn btn-gold btn-lg btn-block" onClick={onGo}>Read the first clue</button>
@@ -81,7 +73,6 @@ export function Intro({ state, onGo }: { state: PhoneState; onGo: () => void }) 
 }
 
 export function RevealScreen({ state, reveal, onNext }: { state: PhoneState; reveal: NonNullable<Reveal>; onNext: () => void }) {
-  const total = state.session.stepCount
   const next = currentStep(state)
   if (reveal.kind === 'tag7a') {
     return (
@@ -89,14 +80,10 @@ export function RevealScreen({ state, reveal, onNext }: { state: PhoneState; rev
         <TopBar state={state} />
         <div className="p-body">
           <div className="p-kicker">Got it!{next.tag ? ` ${next.tag}` : ''}</div>
-          <h1 className="p-h1">One more riddle…</h1>
-          {next.config.tagReveal ? <MooseSays>{next.config.tagReveal}</MooseSays> : null}
-          <div className="p-nextclue paper">
-            <div className="label">Riddle 2 of 2</div>
-            <p>{next.clueB}</p>
-          </div>
+          <h1 className="p-h1">Dig map unlocked</h1>
+          {next.config.tagReveal ? <MooseSays who="Moose">{next.config.tagReveal}</MooseSays> : null}
         </div>
-        <div className="p-foot"><button className="btn btn-gold btn-lg btn-block" onClick={onNext}>Go dig</button></div>
+        <div className="p-foot"><button className="btn btn-gold btn-lg btn-block" onClick={onNext}>Open the map</button></div>
       </>
     )
   }
@@ -107,7 +94,7 @@ export function RevealScreen({ state, reveal, onNext }: { state: PhoneState; rev
   const unlockCrate = next.type === 'slide' && !unlockTrashDig
 
   let clueClass = 'p-nextclue paper'
-  let clueLabel = `Next clue · step ${next.n}`
+  let clueLabel = 'Next clue'
   let clueBody = next.clue
   let cta = 'Got it, go'
   if (trashSlide) {
@@ -136,13 +123,13 @@ export function RevealScreen({ state, reveal, onNext }: { state: PhoneState; rev
       <div className="p-body">
         <div className="p-kicker">{done.tag ? `Got it! ${done.tag}` : 'Solved!'}</div>
         <h1 className="p-h1">
-          {trashSlide ? 'Torn photo recovered' : `Step ${done.n} of ${total} done`}
+          {trashSlide ? 'Torn photo recovered' : 'Keep going'}
         </h1>
         {done.type === 'jigsaw' && done.config.diff?.found ? (
           <div className="p-banner ok"><Icon name="piano" />{done.config.diff.found}</div>
         ) : null}
         {(trashSlide || done.type !== 'slide') && done.beat ? (
-          <MooseSays who="Moose’s confession">{done.beat}</MooseSays>
+          <MooseSays who="Moose remembers">{done.beat}</MooseSays>
         ) : null}
         <div className={clueClass}>
           <div className="label">{clueLabel}</div>
@@ -164,15 +151,38 @@ export function KioskHandoff({ state }: { state: PhoneState }) {
       <TopBar state={state} />
       <div className="p-body">
         <div className="p-center">
-          <div className="bonecode" aria-hidden="true"><Icon name="bone" /><span className="dots">• • • • •</span></div>
-          <div className="p-kicker">Step {s.n} of {state.session.stepCount} · last stop</div>
-          <h1 className="p-h1">Head to the kiosk and enter the code from the bone.</h1>
-          <p className="p-text">The clock is still running. It stops when the hub accepts Moose’s 5-digit code.</p>
-          {s.config.handoff ? <MooseSays>{s.config.handoff}</MooseSays> : null}
+          <div className="bone-burst" aria-hidden="true">
+            <span className="bone-burst-bit bit-1" />
+            <span className="bone-burst-bit bit-2" />
+            <span className="bone-burst-bit bit-3" />
+            <span className="bone-burst-bit bit-4" />
+            <span className="bone-burst-bit bit-5" />
+            <span className="bone-burst-bit bit-6" />
+            <span className="bone-burst-bit bit-7" />
+            <span className="bone-burst-bit bit-8" />
+            <span className="bone-burst-tilt">
+              <svg className="bone-burst-bone" viewBox="0 0 120 56" fill="currentColor">
+                <rect x="26" y="22" width="68" height="12" rx="3" />
+                <circle cx="26" cy="18" r="11" />
+                <circle cx="26" cy="38" r="11" />
+                <circle cx="94" cy="18" r="11" />
+                <circle cx="94" cy="38" r="11" />
+              </svg>
+            </span>
+          </div>
+          <div className="p-kicker">Last stop</div>
+          <h1 className="p-h1">You found it! But you&apos;re not done yet — time is still ticking.</h1>
+          {s.config.handoff ? (
+            <MooseSays who="Moose">{s.config.handoff}</MooseSays>
+          ) : (
+            <MooseSays who="Moose">
+              You found it! Go back inside and enter the code on the home hub to get a gift from me!
+            </MooseSays>
+          )}
         </div>
       </div>
       <div className="p-foot">
-        <div className="p-card p-handoff"><Icon name="keypad" /><b>Enter the code on the hub’s keypad</b></div>
+        <div className="p-card p-handoff"><Icon name="keypad" /><b>Enter the code on the home hub</b></div>
       </div>
     </>
   )
@@ -188,7 +198,7 @@ export function ClockStopped({ state }: { state: PhoneState }) {
           <div className="p-icon-circle tone-star"><Icon name="check" size={52} /></div>
           <div className="p-kicker">Clock stopped</div>
           <Timer session={state.session} className="p-clock" />
-          <h1 className="p-h1" style={{ marginTop: 14 }}>Case closed!</h1>
+          <h1 className="p-h1" style={{ marginTop: 14 }}>Bone found!</h1>
           <p className="p-text">
             {coasters ? 'Name your team on the hub to get on the leaderboard and claim your coasters.' : 'Name your team on the hub to get on the leaderboard.'}
           </p>
@@ -210,9 +220,9 @@ export function Done({ state }: { state: PhoneState }) {
       <div className="p-center">
         <Moose className="p-moose-hero" />
         <h1 className="p-h1" style={{ marginTop: 12 }}>{r.teamName} is #{r.rank}!</h1>
-        <p className="p-text">Case closed in {time}.{coasters ? ' Your coaster is being made:' : ''}</p>
+        <p className="p-text">Bone found in {time}.{coasters ? ' Your coaster is being made:' : ''}</p>
         {coasters ? <Coaster name={r.teamName} size={200} caption={state.hunt.content.coasterCaption || state.hunt.title} time={time} /> : null}
-        <p className="p-text" style={{ marginTop: 14 }}>Moose is serving his sentence: one (1) real bone.</p>
+        <p className="p-text" style={{ marginTop: 14 }}>Moose is celebrating with one (1) prized bone, chewed carefully.</p>
       </div>
     </div>
   )

@@ -120,5 +120,14 @@ export default async function handler(req, res) {
     });
   }
 
+  // Selfie uploads need the service role (storage + doodle insert). That lives in the
+  // hunt-selfie edge function — phones call it directly. This route is a clear pointer.
+  if (action === 'selfie') {
+    return json(res, 501, {
+      error: 'use_edge',
+      message: 'POST the selfie to the hunt-selfie Supabase edge function with x-device-token.',
+    });
+  }
+
   return json(res, 404, { error: 'unknown_action', message: `Unknown hunt action: ${action}` });
 }

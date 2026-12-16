@@ -18,19 +18,30 @@ export interface DiffConfig {
 export type Suit = 'spades' | 'hearts' | 'diamonds' | 'clubs'
 export interface PianoConfig {
   word: string
+  /** Riddle verse shown on the parchment card (play phase). */
   clue: string
+  /** Short Moose bubble above the riddle card. */
+  lead?: string
   kind?: string
   placeholder?: boolean
   /** Suit order for the 4-digit lock UI. The actual code never leaves the server. */
   suits?: Suit[]
   lockClue?: string
+  /** Present in seeded config for local/dev lock testing only — production lock checks the server. */
+  lockCode?: string
 }
+export interface TreasureConfig {
+  /** Dig map shown after the Moose selfie unlocks phase b. */
+  mapUrl?: string
+}
+
 export interface StepConfig {
   placeholder?: boolean
   slide?: SlideConfig
   jigsaw?: JigsawConfig
   diff?: DiffConfig
   piano?: PianoConfig
+  treasure?: TreasureConfig
   tagReveal?: string
   handoff?: string
 }
@@ -154,17 +165,17 @@ export function agoText(seconds: number | null) {
 export function checkinCopy(r: Exclude<CheckinResult, { result: 'ok' }>, viaLetters = false): CheckinCopy {
   switch (r.result) {
     case 'wrong':
-      return { tone: 'alert', icon: 'x', title: 'Not this one', text: `That’s the **${r.label}** tag. It isn’t one of Moose’s clues. Re-read the clue and keep sniffing.` }
+      return { tone: 'alert', icon: 'x', title: 'Not this one', text: `That’s the **${r.label}** tag. It isn’t on Moose’s trail. Re-read the clue and keep sniffing.` }
     case 'early':
-      return { tone: 'warn', icon: 'lock', title: 'Too early!', text: `You found the **${r.label}** tag, but that’s for a later step. Remember it and come back. Right now: step ${r.step}.` }
+      return { tone: 'warn', icon: 'lock', title: 'Too early!', text: `You found the **${r.label}** tag, but that’s further along the trail. Remember it and come back to the clue you’re on.` }
     case 'dupe':
       return {
         tone: 'ok',
         icon: 'check',
         title: 'Already found',
         text: r.byMe
-          ? `You already checked in at the ${r.label}. Your team’s on step ${r.step}.`
-          : `${r.byName || 'A teammate'} checked in here ${agoText(r.agoSeconds)}. Your team’s on step ${r.step}.`,
+          ? `You already checked in at the ${r.label}. Keep following the trail.`
+          : `${r.byName || 'A teammate'} checked in here ${agoText(r.agoSeconds)}. Keep following the trail.`,
       }
     case 'unknown':
       return viaLetters

@@ -58,3 +58,36 @@ export const askHint = (deviceToken: string, step: number, phase: string | null,
 export type LockResult = ActionResult & { reason?: string }
 export const submitLock = (deviceToken: string, code: string) =>
   post<LockResult>('lock', { deviceToken, code })
+
+function supabaseUrl() {
+  return (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+}
+
+/** Upload Moose selfie → Loo-vre gallery + advance treasure a → b. Uses hunt-selfie edge function (service role stays off Vercel). */
+export async function submitSelfie(deviceToken: string, blob: Blob): Promise<ActionResult> {
+  const base = supabaseUrl()
+  if (!base) throw new Error('Missing VITE_SUPABASE_URL')
+  const form = new FormData()
+  form.append('deviceToken', deviceToken)
+  form.append('image', blob, 'moose-selfie.jpg')
+
+  let r: Response
+  try {
+    r = await fetch(`${base}/functions/v1/hunt-selfie`, {
+      method: 'POST',
+      headers: { 'x-device-token': deviceToken },
+      body: form,
+    })
+  } catch {
+    throw new NetError('offline')
+  }
+  const data = await r.json().catch(() => null)
+  if (!r.ok || !data) {
+    if (r.status >= 500 || !data) throw new NetError(data?.error || `HTTP ${r.status}`)
+    throw new Error(data.error || data.message || `HTTP ${r.status}`)
+  }
+  if (data.ok === false) {
+    return { ok: false, reason: data.reason, state: data.state }
+  }
+  return data as ActionResult
+}

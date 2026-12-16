@@ -52,6 +52,8 @@ export function MicNoteTestingPage() {
             <div className="p-kicker">Dev · Mic note testing</div>
             <h1 className="p-h1">Spell BADGE by ear</h1>
             <p className="p-text">
+              <Link to="/hunt/dev/puzzles">Puzzle sandbox</Link>
+              {' · '}
               <Link to="/hunt">Back to hunt</Link>
               {' · '}
               Progress for this page is local only.

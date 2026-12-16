@@ -13,7 +13,7 @@ import {
   rms,
 } from '../logic/pitch'
 import { getPianoQuietRms, getProgress, setPianoQuietRms, setProgress } from '../storage'
-import { HintButton, HintCard, Icon, MooseSays, Placeholder } from '../ui'
+import { CipherClue, HintButton, HintCard, Icon, MooseSays } from '../ui'
 import { StepFrame } from './frame'
 
 const WHITE = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
@@ -291,7 +291,7 @@ export function PianoPuzzle({
     body = (
       <div className="p-card p-card-row">
         <Icon name="mic" size={32} className="ink-fjord" />
-        <span>Your phone listens to the piano for each note. Play all {word.length} notes, then Submit. Nothing is recorded or sent anywhere.</span>
+        <span>Use the notes of the piano to solve the riddle. Press the button below to start listening.</span>
       </div>
     )
     foot = (
@@ -376,10 +376,16 @@ export function PianoPuzzle({
     )
   }
 
+  const lead = cfg.lead
+    ?? 'Looks like the key to this puzzle is found through music. Turn that piano on and solve the riddle!'
+
   return (
     <StepFrame head={head} foot={done ? null : foot}>
       {show && mode === 'fallback' ? null : (
-        <MooseSays>{cfg.clue}{cfg.placeholder ? <Placeholder text={`Word TBD: ${word}`} /> : null}</MooseSays>
+        <>
+          <MooseSays>{lead}</MooseSays>
+          <CipherClue>{cfg.clue}</CipherClue>
+        </>
       )}
       {slots}
       {mode === 'fallback' ? <>{body}{hints}</> : <>{hints}{body}</>}

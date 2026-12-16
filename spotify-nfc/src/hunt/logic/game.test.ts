@@ -19,14 +19,17 @@ describe('check-in results', () => {
     expect(checkinCopy({ result: 'wrong', label: 'bathroom', step: 3 }).text).toContain('**bathroom**')
     const early = checkinCopy({ result: 'early', label: 'Moose’s collar', step: 3 })
     expect(early.title).toBe('Too early!')
-    expect(early.text).toContain('Right now: step 3.')
+    expect(early.text).toContain('further along the trail')
+    expect(early.text).not.toMatch(/step \d/)
   })
 
   it('says who already found it, and how long ago', () => {
     expect(checkinCopy({ result: 'dupe', label: 'Food bowl', step: 2, byName: 'Shelby', agoSeconds: 130, byMe: false }).text)
-      .toBe('Shelby checked in here 2 minutes ago. Your team’s on step 2.')
+      .toBe('Shelby checked in here 2 minutes ago. Keep following the trail.')
     expect(checkinCopy({ result: 'dupe', label: 'Food bowl', step: 2, byName: 'Noah', agoSeconds: 5, byMe: true }).text)
       .toContain('You already checked in')
+    expect(checkinCopy({ result: 'dupe', label: 'Food bowl', step: 2, byName: 'Noah', agoSeconds: 5, byMe: true }).text)
+      .not.toMatch(/step \d/)
   })
 
   it('explains letters that match no tag', () => {

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import type { JigsawConfig, PhoneStep } from '../logic/game'
 import { getProgress, setProgress } from '../storage'
-import { HintButton, HintCard, Icon } from '../ui'
+import { HintButton, HintCard, Icon, MooseSays } from '../ui'
 import { StepFrame, useFit } from './frame'
 
 /** board[slot] = piece id, or null if empty. Piece id matches its correct slot. */
 interface Saved { board: (number | null)[]; applied: number }
 
-const TRAY = 64
+const TRAY = 56
 
 function emptyBoard(count: number): (number | null)[] {
   return Array(count).fill(null)
@@ -77,7 +77,8 @@ export function JigsawPuzzle({
 
   useEffect(() => {
     if (!solved) return
-    const id = setTimeout(onSolved, matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 900)
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const id = setTimeout(onSolved, reduce ? 200 : 1800)
     return () => clearTimeout(id)
   }, [solved, onSolved])
 
@@ -185,13 +186,13 @@ export function JigsawPuzzle({
         </div>
       )}
     >
-      <p className="p-text" style={{ marginBottom: 8 }}>{step.clue}</p>
+      <MooseSays who="Moose">{step.clue}</MooseSays>
       <div className="jg-meta">
         <span>{onBoard} of {count} placed</span>
         {cfg.placeholder ? <span className="placeholder-tag">Stand-in photo</span> : null}
       </div>
       <div
-        className={peek ? 'jg-board peek' : 'jg-board'}
+        className={`jg-board${peek ? ' peek' : ''}${solved ? ' solved' : ''}`}
         style={{
           gridTemplateColumns: `repeat(${cfg.cols}, ${cell}px)`,
           gridTemplateRows: `repeat(${cfg.rows}, ${cell}px)`,
@@ -245,6 +246,13 @@ export function JigsawPuzzle({
         ))}
         {loose ? null : <span className="empty">All pieces placed — rearrange on the board.</span>}
       </div>
+      {solved ? (
+        <div className="sp2-confetti" aria-hidden="true">
+          {Array.from({ length: 28 }, (_, i) => (
+            <i key={i} style={{ ['--a' as string]: `${(i / 28) * 360}deg`, ['--d' as string]: `${80 + (i % 7) * 18}px`, ['--s' as string]: `${0.7 + (i % 5) * 0.15}` }} />
+          ))}
+        </div>
+      ) : null}
     </StepFrame>
   )
 }

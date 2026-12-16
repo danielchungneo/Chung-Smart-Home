@@ -10,14 +10,61 @@ import { StepFrame, useFit } from './frame'
 
 interface Saved { pieces: Piece[]; moves: number }
 
-const PuzzleGlyph = () => (
-  <svg className="boxic" viewBox="0 0 40 40" aria-hidden="true">
-    <rect x="3" y="3" width="15" height="15" rx="2" fill="currentColor" opacity=".9" />
-    <rect x="22" y="3" width="15" height="15" rx="2" fill="currentColor" opacity=".7" />
-    <rect x="3" y="22" width="15" height="15" rx="2" fill="currentColor" opacity=".7" />
-    <rect x="22" y="22" width="15" height="15" rx="2" fill="currentColor" opacity=".5" />
-  </svg>
-)
+/** Single SVG outline for a polyomino — no per-cell seams. */
+function polyominoPath(shape: [number, number][], sc: number, radius: number): string {
+  const key = (x: number, y: number) => `${x},${y}`
+  const cells = new Set(shape.map(([x, y]) => key(x, y)))
+  const has = (x: number, y: number) => cells.has(key(x, y))
+
+  type Pt = [number, number]
+  const edges: [Pt, Pt][] = []
+  for (const [x, y] of shape) {
+    if (!has(x, y - 1)) edges.push([[x, y], [x + 1, y]])
+    if (!has(x + 1, y)) edges.push([[x + 1, y], [x + 1, y + 1]])
+    if (!has(x, y + 1)) edges.push([[x + 1, y + 1], [x, y + 1]])
+    if (!has(x - 1, y)) edges.push([[x, y + 1], [x, y]])
+  }
+
+  const startKey = (a: Pt) => `${a[0]},${a[1]}`
+  const byStart = new Map<string, [Pt, Pt]>()
+  for (const e of edges) byStart.set(startKey(e[0]), e)
+
+  const ring: Pt[] = []
+  let [cur, next] = edges[0]
+  const origin = startKey(cur)
+  ring.push(cur)
+  for (;;) {
+    ring.push(next)
+    const step = byStart.get(startKey(next))
+    if (!step) break
+    ;[cur, next] = step
+    if (startKey(cur) === origin) break
+  }
+
+  const r = Math.min(radius / sc, 0.42)
+  const n = ring.length - 1
+  const parts: string[] = []
+  for (let i = 0; i < n; i++) {
+    const prev = ring[(i - 1 + n) % n]
+    const p = ring[i]
+    const nxt = ring[(i + 1) % n]
+    const inDx = p[0] - prev[0]
+    const inDy = p[1] - prev[1]
+    const outDx = nxt[0] - p[0]
+    const outDy = nxt[1] - p[1]
+    const turn = inDx * outDy - inDy * outDx // >0 = left (convex outer for CW ring)
+    const ax = (p[0] - inDx * r) * sc
+    const ay = (p[1] - inDy * r) * sc
+    const bx = (p[0] + outDx * r) * sc
+    const by = (p[1] + outDy * r) * sc
+    if (i === 0) parts.push(`M ${ax} ${ay}`)
+    else parts.push(`L ${ax} ${ay}`)
+    if (turn > 0) parts.push(`Q ${p[0] * sc} ${p[1] * sc} ${bx} ${by}`)
+    else parts.push(`L ${p[0] * sc} ${p[1] * sc}`, `L ${bx} ${by}`)
+  }
+  parts.push('Z')
+  return parts.join(' ')
+}
 
 export function SlidePuzzle({
   head, step, sessionId, level, onHint, onSolved, hintDisabled, solvedPending,
@@ -63,7 +110,8 @@ export function SlidePuzzle({
 
   useEffect(() => {
     if (!won) return
-    const id = setTimeout(onSolved, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 800)
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const id = setTimeout(onSolved, reduce ? 200 : 1800)
     return () => clearTimeout(id)
   }, [won, onSolved])
 
@@ -162,7 +210,7 @@ export function SlidePuzzle({
   const arrow = show ? dirArrow(show) : hint && tier >= 3 ? dirArrow(hint) : ''
   const goalLabel = trash ? 'puzzle box' : 'scroll'
   let help = 'Drag a block, or focus it and use arrow keys.'
-  if (won) help = solvedPending ? `The ${goalLabel} is free! Sending it to your team…` : `The ${goalLabel} is free!`
+  if (won) help = solvedPending ? `Got it! Sending the ${goalLabel} to your team…` : `Got it! The ${goalLabel} is free!`
   else if (show && walk) help = `Show me how · move ${Math.min(walk.at, walk.sol.length - 1) + 1} of ${walk.sol.length}: slide the ${PIECE_NAME[saved.pieces[show.i].t].toLowerCase()} ${dirWord(show)}.`
   else if (hint && tier >= 3) help = `Move the outlined block ${dirWord(hint)}.`
   else if (hint && tier >= 2) help = 'Move the outlined block next.'
@@ -216,14 +264,18 @@ export function SlidePuzzle({
           )}
           {saved.pieces.map((p, i) => {
             const size = pieceSize(p.t)
+            const shape = SHAPES[p.t]
             const out = won && i === 0
+            const r = Math.max(6, Math.round(sc * 0.18))
+            const w = size.w * sc
+            const h = size.h * sc
             return (
               <button
                 key={i}
                 className={`sp2-piece t-${p.t}${mark?.i === i ? ' hint' : ''}${out ? ' out' : ''}${dragging === i ? ' dragging' : ''}`}
                 style={{
-                  width: size.w * sc,
-                  height: size.h * sc,
+                  width: w,
+                  height: h,
                   transform: `translate(${p.x * sc}px, ${p.y * sc + (out ? sc * 2.2 : 0)}px)`,
                 }}
                 aria-label={`${PIECE_NAME[p.t]}, row ${p.y + 1}, column ${p.x + 1}`}
@@ -233,12 +285,34 @@ export function SlidePuzzle({
                 onPointerCancel={onPointerUp}
                 onKeyDown={(e) => onKey(e, i)}
               >
-                {SHAPES[p.t].map(([dx, dy]) => (
-                  <span key={`${dx}${dy}`} className="cell" style={{ left: dx * sc + 2, top: dy * sc + 2, width: sc - 4, height: sc - 4 }} />
-                ))}
+                <svg className="sp2-sil" width={w} height={h} aria-hidden="true">
+                  {p.t === 'box' ? (
+                    <defs>
+                      <linearGradient id={`box-fill-${i}`} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#F6DE8A" />
+                        <stop offset="45%" stopColor="#E8C15A" />
+                        <stop offset="100%" stopColor="#D4A84B" />
+                      </linearGradient>
+                    </defs>
+                  ) : null}
+                  <path
+                    className="sp2-sil-fill"
+                    d={polyominoPath(shape, sc, r)}
+                    fill={p.t === 'box' ? `url(#box-fill-${i})` : 'currentColor'}
+                  />
+                  {p.t === 'box' ? (
+                    <path
+                      className="sp2-sil-rim"
+                      d={polyominoPath(shape, sc, r)}
+                      fill="none"
+                      stroke="#8A6A2F"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                    />
+                  ) : null}
+                </svg>
                 {p.t === 'scroll' ? <span className="scrollic"><Icon name="scroll" /></span> : null}
-                {p.t === 'box' ? <span className="scrollic"><PuzzleGlyph /></span> : null}
-                {p.t === 'moon' ? <span className="moonic" aria-hidden="true">☾</span> : null}
+                {p.t === 'box' ? <span className="scrollic"><Icon name="photos" /></span> : null}
                 {arrow && mark?.i === i ? <span className="sp2-arrow" aria-hidden="true">{arrow}</span> : null}
               </button>
             )
@@ -248,6 +322,13 @@ export function SlidePuzzle({
       {tier >= 1 && tier < 4 && !won && step.hints[tier - 1] ? (
         <div style={{ marginTop: 10 }}>
           <HintCard label={`Hint ${tier}`}>{step.hints[tier - 1]}</HintCard>
+        </div>
+      ) : null}
+      {won ? (
+        <div className="sp2-confetti" aria-hidden="true">
+          {Array.from({ length: 28 }, (_, i) => (
+            <i key={i} style={{ ['--a' as string]: `${(i / 28) * 360}deg`, ['--d' as string]: `${80 + (i % 7) * 18}px`, ['--s' as string]: `${0.7 + (i % 5) * 0.15}` }} />
+          ))}
         </div>
       ) : null}
     </StepFrame>

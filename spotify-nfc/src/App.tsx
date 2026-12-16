@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { MicNoteTestingPage } from './hunt/dev/MicNoteTesting'
+import { PuzzleSandboxPage } from './hunt/dev/PuzzleSandbox'
 import { HuntApp } from './hunt/HuntApp'
 import { BathroomArt } from './pages/BathroomArt'
 import { BathroomArtGallery } from './pages/BathroomArtGallery'
@@ -35,9 +36,19 @@ function BathroomArtNav() {
 export function App() {
   const { pathname } = useLocation()
 
+  // Dev sandboxes live under /hunt/… so Vite’s public base (/hunt/) serves them locally.
+  if (pathname === '/hunt/dev/puzzles' || pathname.startsWith('/hunt/dev/puzzles/')) return <PuzzleSandboxPage />
+  if (pathname === '/hunt/dev/mic-note-testing') return <MicNoteTestingPage />
+  // Old bookmarks → canonical paths under /hunt/dev/
+  if (pathname === '/dev/puzzles' || pathname.startsWith('/dev/puzzles/')) {
+    return <Navigate to={`/hunt/dev/puzzles${window.location.search}`} replace />
+  }
+  if (pathname === '/dev/mic-note-testing') {
+    return <Navigate to="/hunt/dev/mic-note-testing" replace />
+  }
+
   // The house hunt is its own full-screen phone app with its own palette.
   if (pathname === '/hunt' || pathname.startsWith('/hunt/')) return <HuntApp />
-  if (pathname === '/dev/mic-note-testing') return <MicNoteTestingPage />
 
   return (
     <div className="app-shell app-shell-phone">
