@@ -144,8 +144,8 @@ export const DEV_STEPS: PhoneStep[] = [
     clueB: null,
     hints: [
       'Find Moose and get both of you in the frame.',
-      'Use the front camera, or pick a photo you already took with Moose.',
-      'Any clear selfie with Moose works — tap Submit to unlock the map.',
+      'Use the phone camera and get Moose in the frame.',
+      'Any clear selfie with Moose works — approve the photo to unlock the map.',
     ],
     diffHints: [], playHints: [],
     hintsB: [

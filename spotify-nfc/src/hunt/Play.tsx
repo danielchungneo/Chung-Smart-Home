@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NetError, checkinTag, submitLock, submitSelfie } from './api'
-import { currentStep, ladderFor, revealFor, textHintCards, type PhoneState, type PhoneStep } from './logic/game'
+import { currentStep, ladderFor, textHintCards, type PhoneState, type PhoneStep } from './logic/game'
 import { StepFrame } from './puzzles/frame'
 import { JigsawPuzzle } from './puzzles/Jigsaw'
 import { LockPuzzle } from './puzzles/Lock'
@@ -9,7 +9,7 @@ import { PianoPuzzle } from './puzzles/Piano'
 import { SelfiePuzzle } from './puzzles/Selfie'
 import { SlidePuzzle } from './puzzles/Slide'
 import {
-  CantConnect, CheckinScreen, ClockStopped, Done, Expired, Intro, KioskHandoff, NotStarted, RevealScreen, Waiting,
+  CantConnect, CheckinScreen, ClockStopped, Done, Expired, Intro, KioskHandoff, NotStarted, Waiting,
   type CheckinView,
 } from './screens'
 import { useHunt } from './session'
@@ -61,11 +61,15 @@ function Joined({ token, tagId }: { token: string; tagId: string | null }) {
     navigate('/hunt/play', { replace: true })
   }, [tagId, runCheckin, navigate])
 
-  // Bring the "last seen" marker along once the phone has shown the intro.
+  // Keep the "last seen" marker on the live step so we never insert interstitial reveal screens.
   const sid = state?.session.id
   useEffect(() => {
-    if (!state || !sid || !getIntroSeen(sid) || getSeen(sid)) return
-    setSeen(sid, { step: state.session.step, phase: state.session.phase })
+    if (!state || !sid || !getIntroSeen(sid)) return
+    const seen = getSeen(sid)
+    const { step, phase } = state.session
+    if (!seen || seen.step !== step || seen.phase !== phase) {
+      setSeen(sid, { step, phase })
+    }
   }, [state, sid])
 
   const toCurrent = () => {
@@ -89,8 +93,6 @@ function Joined({ token, tagId }: { token: string; tagId: string | null }) {
   if (!getIntroSeen(session.id)) {
     return <Intro state={state} onGo={() => { setIntroSeen(session.id); toCurrent() }} />
   }
-  const reveal = revealFor(getSeen(session.id), state)
-  if (reveal) return <RevealScreen state={state} reveal={reveal} onNext={toCurrent} />
 
   const step = currentStep(state)
   if (step.type === 'treasure' && session.phase === 'dug') return <KioskHandoff state={state} />
@@ -208,7 +210,7 @@ function StepScreen({
       if (phase === 'play') {
         return (
           <PianoPuzzle
-            head={head(step.title, step.config.piano?.kind)}
+            head={banners}
             step={step}
             sessionId={session.id}
             level={level}
@@ -221,7 +223,7 @@ function StepScreen({
       if (phase === 'lock') {
         return (
           <LockPuzzle
-            head={head('Open the piano lock', 'Suit lock')}
+            head={banners}
             step={step}
             level={level}
             onHint={onHint}

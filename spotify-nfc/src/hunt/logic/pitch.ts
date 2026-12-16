@@ -3,8 +3,8 @@
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
-/** Default loudness gate for mic note detection. Lower = more sensitive (hears quieter piano). */
-export const DEFAULT_QUIET_RMS = 0.001
+/** Loudness gate for mic note detection. Lower = more sensitive (hears quieter piano). */
+export const DEFAULT_QUIET_RMS = 0.0005
 /** @deprecated Use DEFAULT_QUIET_RMS */
 export const QUIET_RMS = DEFAULT_QUIET_RMS
 

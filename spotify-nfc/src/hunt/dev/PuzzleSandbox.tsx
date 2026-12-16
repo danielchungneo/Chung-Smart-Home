@@ -244,7 +244,7 @@ function SandboxStep({
       if (phase === 'play') {
         return (
           <PianoPuzzle
-            head={head(step.title, step.config.piano?.kind)}
+            head={null}
             step={step}
             sessionId={sessionId}
             level={hint}
@@ -257,7 +257,7 @@ function SandboxStep({
       if (phase === 'lock') {
         return (
           <LockPuzzle
-            head={head('Open the piano lock', 'Suit lock')}
+            head={null}
             step={step}
             level={hint}
             onHint={onHint}

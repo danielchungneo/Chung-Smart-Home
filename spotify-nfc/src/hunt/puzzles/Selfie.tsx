@@ -3,11 +3,7 @@ import type { PhoneStep } from '../logic/game'
 import { HintButton, HintCard, Icon, MooseSays } from '../ui'
 import { StepFrame } from './frame'
 
-type Phase = 'brief' | 'opening' | 'live' | 'preview' | 'uploading' | 'error'
-
-function stopStream(stream: MediaStream | null) {
-  stream?.getTracks().forEach((t) => t.stop())
-}
+type Phase = 'brief' | 'preview' | 'uploading' | 'error'
 
 export function SelfiePuzzle({
   head,
@@ -31,10 +27,7 @@ export function SelfiePuzzle({
   const [phase, setPhase] = useState<Phase>('brief')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
-  const [camError, setCamError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
   const tier = Math.min(level, step.hints.length || 1)
 
   const clearPreview = useCallback(() => {
@@ -45,16 +38,6 @@ export function SelfiePuzzle({
     setBlob(null)
   }, [])
 
-  const closeCamera = useCallback(() => {
-    stopStream(streamRef.current)
-    streamRef.current = null
-    if (videoRef.current) videoRef.current.srcObject = null
-  }, [])
-
-  useEffect(() => () => {
-    closeCamera()
-  }, [closeCamera])
-
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
@@ -64,115 +47,42 @@ export function SelfiePuzzle({
   }, [busy])
 
   useEffect(() => {
-    if (!busy && error) {
-      closeCamera()
-      setPhase('error')
-    }
-  }, [busy, error, closeCamera])
+    if (!busy && error) setPhase('error')
+  }, [busy, error])
 
-  useEffect(() => {
-    if (phase !== 'live') return
-    const video = videoRef.current
-    const stream = streamRef.current
-    if (!video || !stream) return
-    video.srcObject = stream
-    void video.play().catch(() => { /* autoplay quirks; shutter still works once frames arrive */ })
-  }, [phase])
-
-  async function openCamera() {
-    setCamError(null)
-    setPhase('opening')
-    clearPreview()
-    closeCamera()
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCamError('Camera isn’t available in this browser. You can still pick a photo.')
-      setPhase('error')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: 'user' },
-          width: { ideal: 1280 },
-          height: { ideal: 960 },
-        },
-      })
-      streamRef.current = stream
-      setPhase('live')
-    } catch {
-      setCamError('Couldn’t open the selfie camera. Check permissions, or pick a photo instead.')
-      setPhase('error')
-    }
-  }
-
-  function capture() {
-    const video = videoRef.current
-    if (!video || video.videoWidth < 2) return
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.drawImage(video, 0, 0)
-    canvas.toBlob((next) => {
-      if (!next) return
-      clearPreview()
-      setBlob(next)
-      setPreviewUrl(URL.createObjectURL(next))
-      closeCamera()
-      setPhase('preview')
-    }, 'image/jpeg', 0.92)
+  function openNativeCamera() {
+    fileRef.current?.click()
   }
 
   function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file || !file.type.startsWith('image/')) return
-    closeCamera()
     clearPreview()
-    setCamError(null)
     setPreviewUrl(URL.createObjectURL(file))
     setBlob(file)
     setPhase('preview')
   }
 
-  async function submit() {
+  async function approve() {
     if (!blob || busy) return
     await onSubmit(blob)
   }
 
-  const statusError = phase === 'error' ? (error || camError) : null
-
   const foot = (
     <>
       {phase === 'brief' || phase === 'error' ? (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void openCamera()} disabled={busy}>
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={openNativeCamera} disabled={busy}>
           {phase === 'error' ? 'Try camera again' : 'Start Face Scan'}
-        </button>
-      ) : null}
-      {phase === 'error' ? (
-        <button type="button" className="btn btn-secondary btn-block" onClick={() => fileRef.current?.click()} disabled={busy}>
-          Pick a photo
-        </button>
-      ) : null}
-      {phase === 'opening' ? (
-        <button type="button" className="btn btn-primary btn-lg btn-block" disabled>
-          Opening camera…
-        </button>
-      ) : null}
-      {phase === 'live' ? (
-        <button type="button" className="btn btn-gold btn-lg btn-block" onClick={capture}>
-          Take selfie
         </button>
       ) : null}
       {phase === 'preview' ? (
         <div className="p-row">
-          <button type="button" className="btn btn-secondary" onClick={() => void openCamera()} disabled={busy}>
+          <button type="button" className="btn btn-secondary" onClick={openNativeCamera} disabled={busy}>
             Retake
           </button>
-          <button type="button" className="btn btn-gold btn-lg" style={{ flex: 2 }} onClick={() => void submit()} disabled={busy || !blob}>
-            {busy ? 'Unlocking map…' : 'Submit selfie'}
+          <button type="button" className="btn btn-gold btn-lg" style={{ flex: 2 }} onClick={() => void approve()} disabled={busy || !blob}>
+            {busy ? 'Unlocking map…' : 'Approve photo'}
           </button>
         </div>
       ) : null}
@@ -198,37 +108,26 @@ export function SelfiePuzzle({
         Forgot I added security to this clue. Looks like the clue is locked, we need to take a picture together to unlock it.
       </MooseSays>
 
-      {phase !== 'brief' ? (
+      {phase === 'error' && error ? (
         <div className="sf-panel" aria-live="polite">
-          {phase === 'opening' ? (
-            <div className="sf-scan" role="status">
-              <div className="sf-scan-ring" aria-hidden="true" />
-              <p className="sf-status">Opening the selfie camera…</p>
-            </div>
-          ) : null}
-          {phase === 'live' ? (
-            <>
-              <p className="sf-status">Get Moose in the frame, then take the selfie.</p>
-              <div className="sf-camera">
-                <video ref={videoRef} className="sf-video" playsInline muted autoPlay />
-              </div>
-            </>
-          ) : null}
-          {statusError ? <p className="sf-status">{statusError}</p> : null}
-          {previewUrl && (phase === 'preview' || phase === 'uploading' || (phase === 'error' && previewUrl)) ? (
-            <figure className="sf-preview">
-              <img src={previewUrl} alt="Selfie preview with Moose" />
-              {phase === 'preview' || phase === 'uploading' ? (
-                <figcaption className="sf-caption">
-                  <span className="sf-caption-icon" aria-hidden="true"><Icon name="info" size={22} /></span>
-                  <div className="sf-caption-copy">
-                    <strong className="sf-caption-title">Looking good!</strong>
-                    <span className="sf-caption-text">Let&apos;s make sure both Moose and everyone involved is in this photo!</span>
-                  </div>
-                </figcaption>
-              ) : null}
-            </figure>
-          ) : null}
+          <p className="sf-status">{error}</p>
+        </div>
+      ) : null}
+
+      {previewUrl && (phase === 'preview' || phase === 'uploading' || (phase === 'error' && previewUrl)) ? (
+        <div className="sf-panel" aria-live="polite">
+          <figure className="sf-preview">
+            <img src={previewUrl} alt="Selfie preview with Moose" />
+            {phase === 'preview' || phase === 'uploading' ? (
+              <figcaption className="sf-caption">
+                <span className="sf-caption-icon" aria-hidden="true"><Icon name="info" size={22} /></span>
+                <div className="sf-caption-copy">
+                  <strong className="sf-caption-title">Looking good?</strong>
+                  <span className="sf-caption-text">Make sure Moose and everyone is in the photo, then approve it.</span>
+                </div>
+              </figcaption>
+            ) : null}
+          </figure>
         </div>
       ) : null}
 
@@ -239,7 +138,7 @@ export function SelfiePuzzle({
         capture="user"
         className="sf-file"
         onChange={onFile}
-        aria-label="Take or choose a selfie with Moose"
+        aria-label="Take a selfie with Moose"
       />
 
       {tier >= 1 && step.hints[tier - 1] ? (
