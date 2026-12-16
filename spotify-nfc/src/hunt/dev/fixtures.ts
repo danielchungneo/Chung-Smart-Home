@@ -18,12 +18,12 @@ export const DEV_STEPS: PhoneStep[] = [
   },
   {
     n: 2, type: 'riddle', short: 'Trash can', kind: 'Riddle → tag', title: 'Where I scavenged',
-    clue: 'When my bone goes missing, I know where to dig.\nIt\'s full of good smells, and the lid isn\'t big.\nMy humans say "NO!" when I\'m nosing inside.\nLook in the spot where the leftovers hide.',
+    clue: 'When my bone goes missing, I know where to dig.\nIt\'s full of good smells, and the lid isn\'t big.\nMy humans say "NO!" when I\'m nosing inside.\nLook behind the spot where the leftovers hide.',
     clueB: null,
     hints: [
       'Still in the kitchen — not the bowl this time.',
       'Think about where leftovers and crumpled paper go.',
-      'Look in the kitchen trash can and tap the tag inside.',
+      'Look behind the kitchen trash can and tap the tag on the back.',
     ],
     diffHints: [], playHints: [], hintsB: [],
     beat: 'You found where I sniffed next. Dig carefully — I may have… recycled… a photo of where I played.',
