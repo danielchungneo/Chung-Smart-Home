@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, checkinCopy, hintButtonLabel, ladderFor, revealFor, textHintCards, type PhoneState, type PhoneStep } from './game'
+import { agoText, checkinCopy, elapsedMs, hintButtonLabel, ladderFor, revealFor, textHintCards, type PhoneState, type PhoneStep } from './game'
 
 const step = (n: number, type: PhoneStep['type'], extra: Partial<PhoneStep> = {}): PhoneStep => ({
   n, type, short: '', kind: '', title: '', clue: '', clueB: null, hints: ['a', 'b', 'c'], diffHints: ['d1', 'd2'],
@@ -34,12 +34,20 @@ describe('check-in results', () => {
 
   it('explains letters that match no tag', () => {
     expect(checkinCopy({ result: 'unknown' }, true).title).toBe('No tag with those letters')
-    expect(checkinCopy({ result: 'nojoin' }).title).toBe('You found a hunt tag!')
+    expect(checkinCopy({ result: 'nojoin' }).title).toBe('You found a secret of this house!')
   })
 
   it('formats elapsed time', () => {
     expect([agoText(null), agoText(20), agoText(90), agoText(600), agoText(4000)])
       .toEqual(['just now', 'just now', '1 minute ago', '10 minutes ago', 'over an hour ago'])
+  })
+
+  it('adds 1 minute per hint to elapsed time', () => {
+    const start = '2026-12-16T12:00:00.000Z'
+    const now = Date.parse('2026-12-16T12:05:30.000Z')
+    const base = { ...state(1, null).session, startedAt: start, hintsUsed: 0 }
+    expect(elapsedMs(base, now)).toBe(330_000)
+    expect(elapsedMs({ ...base, hintsUsed: 2 }, now)).toBe(450_000)
   })
 })
 

@@ -95,11 +95,14 @@ export const NAME_MAX = 20
 
 export const currentStep = (st: PhoneState) => st.steps.find((s) => s.n === st.session.step) ?? st.steps[st.steps.length - 1]
 
-/** Milliseconds on the hunt clock, from the server's timestamps and our offset to its clock. */
+export const HINT_PENALTY_SECONDS = 60
+
+/** Milliseconds on the hunt clock, from the server's timestamps, our clock offset, and +1:00 per hint. */
 export function elapsedMs(s: PhoneSession, serverNowMs: number) {
   if (!s.startedAt) return 0
   const end = s.stoppedAt ? Date.parse(s.stoppedAt) : s.pausedAt ? Date.parse(s.pausedAt) : serverNowMs
-  return Math.max(0, end - Date.parse(s.startedAt) - s.pausedTotalSeconds * 1000)
+  const penalty = (s.hintsUsed ?? 0) * HINT_PENALTY_SECONDS * 1000
+  return Math.max(0, end - Date.parse(s.startedAt) - s.pausedTotalSeconds * 1000 + penalty)
 }
 
 export function fmtClock(ms: number) {
@@ -184,9 +187,9 @@ export function checkinCopy(r: Exclude<CheckinResult, { result: 'ok' }>, viaLett
     case 'not_started':
       return { tone: 'warn', icon: 'clock', title: 'The hunt hasn’t started', text: 'Wait for someone to tap “Begin the hunt” on the hub, then tap the tag again.' }
     case 'expired':
-      return { tone: 'warn', icon: 'lock', title: 'This hunt is over', text: 'That hunt already ended. Scan the code on the hub to join the next one.' }
+      return { tone: 'warn', icon: 'lock', title: 'You found a secret of this house!', text: 'That escape game isn’t active anymore. Ask the Chungs how to play an escape game!' }
     case 'nojoin':
-      return { tone: 'info', icon: 'nfc', title: 'You found a hunt tag!', text: 'This phone isn’t in a hunt yet. Scan the code on the hub to join, then tap the tag again.' }
+      return { tone: 'info', icon: 'nfc', title: 'You found a secret of this house!', text: 'This tag is part of an escape game, and there isn’t one active on your phone right now. Ask the Chungs how to play!' }
   }
 }
 

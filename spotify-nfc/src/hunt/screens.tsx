@@ -5,11 +5,10 @@ import { CenterScreen, ClueStickerTutorial, Coaster, Icon, Moose, MooseSays, Ric
 export function NotStarted({ onRetry }: { onRetry: () => void }) {
   return (
     <CenterScreen
-      icon="clock"
-      tone="warn"
-      title="No hunt running yet"
-      text="Moose hasn’t lost his bone today. Tap “Start the hunt” on the hub, then scan the new code."
-      foot={<button className="btn btn-primary btn-block" onClick={onRetry}>Try again</button>}
+      moose
+      title="You found a secret of this house!"
+      text="There isn’t an escape game active right now. Ask the Chungs how to play an escape game!"
+      foot={<button className="btn btn-primary btn-block" onClick={onRetry}>Check again</button>}
     />
   )
 }
@@ -17,13 +16,12 @@ export function NotStarted({ onRetry }: { onRetry: () => void }) {
 export function Expired({ onRetry, ended }: { onRetry?: () => void; ended?: boolean }) {
   return (
     <CenterScreen
-      icon="lock"
-      tone="clay"
-      title={ended ? 'This hunt ended' : 'This hunt link expired'}
+      moose
+      title={ended ? 'This escape game has ended' : 'You found a secret of this house!'}
       text={ended
-        ? 'Someone ended the hunt on the hub. Scan the code on the hub to join the next one.'
-        : 'That hunt already ended, or a new one started. Scan the code on the hub to join the current hunt.'}
-      foot={onRetry ? <button className="btn btn-secondary btn-block" onClick={onRetry}>I scanned a new code</button> : undefined}
+        ? 'This round is wrapped up. Ask the Chungs if you want to play another escape game!'
+        : 'This escape game isn’t active right now. Ask the Chungs how to play an escape game!'}
+      foot={onRetry ? <button className="btn btn-secondary btn-block" onClick={onRetry}>Check again</button> : undefined}
     />
   )
 }
@@ -265,14 +263,15 @@ export function CheckinScreen({ view, state, onBack }: { view: CheckinView; stat
     )
   }
   const copy = checkinCopy(view.r, view.viaLetters)
+  const secret = view.r.result === 'nojoin' || view.r.result === 'expired'
   let foot: ReactNode = back
   if (view.r.result === 'dupe') foot = <button className="btn btn-primary btn-lg btn-block" onClick={onBack}>See the current clue</button>
-  else if (view.r.result === 'nojoin') foot = null
-  else if (view.r.result === 'not_started' || view.r.result === 'expired') foot = <button className="btn btn-secondary btn-block" onClick={onBack}>OK</button>
+  else if (secret) foot = null
+  else if (view.r.result === 'not_started') foot = <button className="btn btn-secondary btn-block" onClick={onBack}>OK</button>
   return (
     <>
-      {view.r.result === 'nojoin' ? null : bar}
-      <CenterScreen icon={copy.icon} tone={copy.tone} title={copy.title} text={<Rich text={copy.text} />} foot={foot} />
+      {secret ? null : bar}
+      <CenterScreen moose={secret} icon={copy.icon} tone={copy.tone} title={copy.title} text={<Rich text={copy.text} />} foot={foot} />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { PhoneStep, PianoConfig } from '../logic/game'
 import {
   DEFAULT_QUIET_RMS,
@@ -15,18 +15,120 @@ import { StepFrame } from './frame'
 
 const WHITE = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const BLACK_AFTER = [0, 1, 3, 4, 5]
-const BARS = 14
 const QUIET_AFTER_MS = 5000
 const GATE_RMS = DEFAULT_QUIET_RMS
 const WIN_HOLD_MS = 1400
 const WIN_HOLD_REDUCED_MS = 200
 
-type Mode = 'idle' | 'asking' | 'listening' | 'denied' | 'fallback'
+type Mode = 'idle' | 'asking' | 'listening' | 'denied'
 
 function loadEntered(sessionId: string, wordLength: number): string[] {
   const saved = getProgress<string[]>(sessionId, 'piano')
   if (!Array.isArray(saved)) return []
   return saved.filter((n): n is string => typeof n === 'string').slice(0, wordLength)
+}
+
+function PianoNoteChart({ highlight, onClose }: { highlight: string | null; onClose: () => void }) {
+  const titleId = useId()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const keyW = 50
+  const pad = 10
+  const totalW = pad * 2 + WHITE.length * keyW
+  const topY = 30
+  const keyH = 152
+  const blackW = 30
+  const blackH = 92
+
+  return (
+    <div className="lk-lightbox" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={onClose}>
+      <div className="lk-lightbox-panel pn-chart-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="lk-lightbox-bar">
+          <h2 id={titleId} className="lk-lightbox-title">Piano note chart</h2>
+          <button type="button" className="btn btn-secondary lk-lightbox-close" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="pn-chart-wrap">
+          <svg
+            className="pn-chart-svg"
+            viewBox={`0 0 ${totalW} ${topY + keyH + pad}`}
+            role="img"
+            aria-label="Piano keyboard chart showing white keys C, D, E, F, G, A, B with groups of two and three black keys above them"
+          >
+            {/* Group brackets for 2 black keys and 3 black keys */}
+            <path
+              className="pn-chart-bracket"
+              d={`M ${pad + keyW - blackW / 2} 22 V 16 H ${pad + keyW * 2 + blackW / 2} V 22`}
+            />
+            <text className="pn-chart-group" x={pad + keyW * 1.5} y={12} textAnchor="middle">2 black</text>
+
+            <path
+              className="pn-chart-bracket"
+              d={`M ${pad + keyW * 4 - blackW / 2} 22 V 16 H ${pad + keyW * 6 + blackW / 2} V 22`}
+            />
+            <text className="pn-chart-group" x={pad + keyW * 5} y={12} textAnchor="middle">3 black</text>
+
+            {/* Dark keybed frame */}
+            <rect
+              className="pn-chart-bed"
+              x={pad - 4}
+              y={topY - 4}
+              width={WHITE.length * keyW + 8}
+              height={keyH + 8}
+              rx={10}
+            />
+
+            {/* White keys */}
+            {WHITE.map((note, i) => {
+              const x = pad + i * keyW
+              const hl = highlight === note
+              return (
+                <g key={note}>
+                  <rect
+                    className={hl ? 'pn-chart-white hl' : 'pn-chart-white'}
+                    x={x + 1.5}
+                    y={topY}
+                    width={keyW - 3}
+                    height={keyH}
+                    rx={6}
+                  />
+                  <text
+                    className={hl ? 'pn-chart-letter hl' : 'pn-chart-letter'}
+                    x={x + keyW / 2}
+                    y={topY + keyH - 18}
+                    textAnchor="middle"
+                  >
+                    {note}
+                  </text>
+                </g>
+              )
+            })}
+
+            {/* Black keys */}
+            {BLACK_AFTER.map((i) => (
+              <rect
+                key={i}
+                className="pn-chart-black"
+                x={pad + (i + 1) * keyW - blackW / 2}
+                y={topY}
+                width={blackW}
+                height={blackH}
+                rx={5}
+              />
+            ))}
+          </svg>
+        </div>
+        <p className="pn-chart-tip">
+          Find any group of <b>2 black keys</b> — the white key just to its left is <b>C</b>. Any octave on the piano works.
+        </p>
+      </div>
+    </div>
+  )
 }
 
 export function PianoPuzzle({
@@ -46,10 +148,10 @@ export function PianoPuzzle({
   const [mode, setMode] = useState<Mode>('idle')
   const [quiet, setQuiet] = useState(false)
   const [verdict, setVerdict] = useState<'ok' | 'bad' | null>(null)
+  const [chartOpen, setChartOpen] = useState(false)
   const show = level >= 3
   const full = entered.length >= word.length
   const done = verdict === 'ok'
-  const meter = useRef<HTMLDivElement>(null)
   const mic = useRef<{ ctx: AudioContext; stream: MediaStream; raf: number } | null>(null)
   const enteredRef = useRef(entered)
   const verdictRef = useRef(verdict)
@@ -85,6 +187,7 @@ export function PianoPuzzle({
   useEffect(() => {
     if (!done) return
     stopMic()
+    setChartOpen(false)
     const hold = matchMedia('(prefers-reduced-motion: reduce)').matches ? WIN_HOLD_REDUCED_MS : WIN_HOLD_MS
     const id = setTimeout(onSolved, hold)
     return () => clearTimeout(id)
@@ -102,7 +205,7 @@ export function PianoPuzzle({
     if (verdict === 'ok') return
     setQuiet(false)
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMode('fallback')
+      setMode('denied')
       return
     }
     setMode('asking')
@@ -112,9 +215,9 @@ export function PianoPuzzle({
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-    } catch (e) {
+    } catch {
       void ctx.close().catch(() => {})
-      setMode((e as DOMException)?.name === 'NotFoundError' ? 'fallback' : 'denied')
+      setMode('denied')
       return
     }
     await ctx.resume().catch(() => {})
@@ -132,15 +235,6 @@ export function PianoPuzzle({
       lastFrame = t
       analyser.getFloatTimeDomainData(buf)
       const level = rms(buf)
-      const bars = meter.current?.children
-      if (bars) {
-        // Scale so the gate sits ~1/3 up the meter — crossing it is obvious.
-        const scale = 1 / Math.max(GATE_RMS * 3, 0.0005)
-        for (let i = 0; i < bars.length; i++) {
-          const jitter = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7)
-          ;(bars[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, level * scale * jitter))})`
-        }
-      }
       if (level >= GATE_RMS) {
         lastSound = t
         setQuiet(false)
@@ -162,14 +256,10 @@ export function PianoPuzzle({
     setMode('idle')
   }
 
-  function fallback() {
-    stopMic()
-    setMode('fallback')
-  }
-
   const canRestart = entered.length > 0 && !done
+  const answerStyle = { ['--pn-len' as string]: word.length } as CSSProperties
   const answer = (
-    <div className={`pn-answer${done ? ' win' : ''}${verdict === 'bad' ? ' miss' : ''}`}>
+    <div className={`pn-answer${done ? ' win' : ''}${verdict === 'bad' ? ' miss' : ''}`} style={answerStyle}>
       <div className="pn-answer-side">
         <button
           type="button"
@@ -180,14 +270,14 @@ export function PianoPuzzle({
           aria-hidden={!canRestart}
           tabIndex={canRestart ? 0 : -1}
         >
-          <Icon name="restart" size={26} />
+          <Icon name="restart" size={22} />
         </button>
       </div>
       <div className="pn-slots" role="group" aria-label={`Notes entered: ${entered.join(', ') || 'none'}`}>
         {Array.from({ length: word.length }, (_, i) => {
           const ch = entered[i]
           const filled = ch != null
-          const cur = !full && !verdict && i === entered.length && (mode === 'listening' || mode === 'fallback')
+          const cur = !full && !verdict && i === entered.length && mode === 'listening'
           const flash = verdict === 'ok' ? ' flash-ok' : verdict === 'bad' ? ' flash-bad' : ''
           return (
             <span key={i} className={`pn-slot${filled ? ' on' : ''}${cur ? ' cur' : ''}${flash}`}>
@@ -214,11 +304,23 @@ export function PianoPuzzle({
     </div>
   )
 
+  const statusNode: ReactNode = done
+    ? <span className="good">You spelled it!</span>
+    : verdict === 'bad'
+      ? <span className="bad">Not quite — tap restart to try again.</span>
+      : mode === 'asking'
+        ? 'Allow the microphone when your phone asks.'
+        : mode === 'listening'
+          ? (quiet
+              ? <span className="bad">Too quiet — play louder or hold the phone closer.</span>
+              : <span className="pn-listening"><i className="pn-live-dot" aria-hidden="true" />Listening for note {entered.length + 1} of {word.length}</span>)
+          : null
+
   const hints = (
     <div className="p-hints" aria-live="polite">
       {show ? (
         <HintCard label="Show me how" final>
-          The word is <b>{word}</b>. Play these notes in order:
+          The word is <b>{word}</b>. Play these notes on the piano in order:
           <div className="pn-seq" aria-label={`Play ${word.split('').join(', ')}`}>
             {word.split('').map((ch, i) => (
               <span key={i} style={{ display: 'contents' }}>
@@ -227,9 +329,7 @@ export function PianoPuzzle({
               </span>
             ))}
           </div>
-          {mode === 'fallback' ? null : (
-            <span className="pn-seq-t">Fill all {word.length} slots. No piano? Tap “Play on screen”.</span>
-          )}
+          <span className="pn-seq-t">Not sure which key is which? Tap “Notes” below for a chart.</span>
         </HintCard>
       ) : (
         step.playHints.slice(0, level).map((t, i) => <HintCard key={i} label={`Hint ${i + 1}`}>{t}</HintCard>)
@@ -237,111 +337,56 @@ export function PianoPuzzle({
     </div>
   )
 
-  const hintBtn = (block?: boolean) => (show ? null : <HintButton level={level} max={3} onHint={onHint} disabled={hintDisabled} block={block} />)
-  const status = done ? 'You spelled it!'
-    : verdict === 'bad' ? <span className="bad">Not quite. Tap restart and try again.</span>
-      : quiet ? <span className="bad">Too quiet. Play louder or hold the phone nearer.</span>
-        : mode === 'asking' ? 'Allow the microphone when your phone asks.'
-          : `Listening for note ${entered.length + 1} of ${word.length}… play one note and let it ring.`
+  const hintBtn = show ? null : <HintButton level={level} max={3} onHint={onHint} disabled={hintDisabled} />
 
-  let body: ReactNode = null
-  let foot: ReactNode = null
-  if (mode === 'idle') {
-    body = (
-      <div className="p-card p-card-row">
-        <Icon name="mic" size={32} className="ink-fjord" />
-        <span>Use the notes of the piano to solve the riddle. Press the button below to start listening.</span>
+  const deniedCard = mode === 'denied' ? (
+    <>
+      <div className="p-banner alert" role="alert"><Icon name="micoff" />The microphone is off for this page.</div>
+      <div className="p-card">
+        <b>To turn it on</b>
+        <ol>
+          <li>iPhone: tap <b>aA</b> in the address bar → Website Settings → Microphone → Allow.</li>
+          <li>Android: tap the lock icon → Permissions → Microphone.</li>
+        </ol>
       </div>
-    )
-    foot = (
-      <>
-        <button className="btn btn-primary btn-lg btn-block" onClick={start}><Icon name="mic" size={24} />Start listening</button>
-        <div className="p-row">
-          <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
-          {hintBtn()}
-        </div>
-      </>
-    )
-  } else if (mode === 'listening' || mode === 'asking') {
-    body = (
-      <div className="p-card" style={{ textAlign: 'center' }}>
-        <div className="meter" ref={meter} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</div>
-        <div className="pn-status" role="status" aria-live="polite">{status}</div>
-      </div>
-    )
-    foot = (
-      <>
-        <button className="btn btn-secondary btn-block" onClick={stop}>Stop listening</button>
-        <div className="p-row">
-          <button className="btn btn-ghost" onClick={fallback}>Play on screen</button>
-          {hintBtn()}
-        </div>
-      </>
-    )
-  } else if (mode === 'denied') {
-    body = (
-      <>
-        <div className="p-banner alert" role="alert"><Icon name="micoff" />The microphone is off for this page.</div>
-        <div className="p-card">
-          <b>To turn it on</b>
-          <ol>
-            <li>iPhone: tap <b>aA</b> in the address bar → Website Settings → Microphone → Allow.</li>
-            <li>Android: tap the lock icon → Permissions → Microphone.</li>
-          </ol>
-        </div>
-      </>
-    )
-    foot = (
-      <>
-        <button className="btn btn-primary btn-lg btn-block" onClick={start}>Try the mic again</button>
-        <div className="p-row">
-          <button className="btn btn-secondary" onClick={fallback}>Play on screen</button>
-          {hintBtn()}
-        </div>
-      </>
-    )
-  } else {
-    body = (
-      <>
-        <div className="pn-say" role="status" aria-live="polite">
-          {done ? 'You spelled it!'
-            : verdict === 'bad' ? <span className="bad">Not quite. Tap restart and try again.</span>
-              : 'Tap the keys. Every note is kept. Play along on the real piano if you like.'}
-        </div>
-        <div className="pn-keys" role="group" aria-label="Piano keys, one octave">
-          {WHITE.map((n) => {
-            const hl = show && !full && !verdict && n === word[entered.length]
-            return (
-              <button key={n} className={hl ? 'pn-key hl' : 'pn-key'} onClick={() => hear(n)} aria-label={hl ? `${n}, next note` : n} disabled={done || full}>
-                {n}
-              </button>
-            )
-          })}
-          {BLACK_AFTER.map((i) => <span key={i} className="pn-black" style={{ left: `calc(${i + 1} * (100% / 7) - 14px)` }} aria-hidden="true" />)}
-        </div>
-      </>
-    )
-    foot = (
-      <>
-        {hintBtn(true)}
-        <button className="btn btn-ghost btn-block" onClick={start}>Use the mic instead</button>
-      </>
-    )
-  }
+    </>
+  ) : null
+
+  const foot = (
+    <div className="pn-dock">
+      {mode === 'listening' ? (
+        <button type="button" className="btn pn-dock-live pn-dock-main" onClick={stop}>
+          <span className="pn-live-dot" aria-hidden="true" />Stop
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary pn-dock-main" onClick={start} disabled={mode === 'asking'}>
+          <Icon name="mic" size={18} />{mode === 'asking' ? 'Allowing…' : mode === 'denied' ? 'Retry mic' : 'Listen'}
+        </button>
+      )}
+      <button type="button" className="btn btn-secondary pn-dock-mode" onClick={() => setChartOpen(true)} aria-label="Open piano note chart">
+        <Icon name="piano" size={18} />Notes
+      </button>
+      {hintBtn}
+    </div>
+  )
 
   const lead = cfg.lead
     ?? 'Looks like the key to this puzzle is found through music. Turn that piano on and solve the riddle!'
 
   return (
     <StepFrame head={head} foot={done ? null : foot}>
-      {show && mode === 'fallback' ? null : (
-        <>
-          <MooseSays>{lead}</MooseSays>
-          <CipherClue>{cfg.clue}</CipherClue>
-        </>
-      )}
+      <MooseSays>{lead}</MooseSays>
+      <CipherClue>{cfg.clue}</CipherClue>
       {answer}
-      {mode === 'fallback' ? <>{body}{hints}</> : <>{hints}{body}</>}
+      {statusNode ? <div className="pn-status" role="status" aria-live="polite">{statusNode}</div> : null}
+      {hints}
+      {deniedCard}
+      {chartOpen ? (
+        <PianoNoteChart
+          highlight={show && !full && !verdict ? word[entered.length] : null}
+          onClose={() => setChartOpen(false)}
+        />
+      ) : null}
     </StepFrame>
   )
 }

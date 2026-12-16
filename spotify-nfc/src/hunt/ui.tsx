@@ -304,17 +304,52 @@ export function HintCard({ label, final, children }: { label: string; final?: bo
 }
 
 export function HintButton({ level, max, onHint, disabled, block }: { level: number; max: number; onHint: () => void; disabled?: boolean; block?: boolean }) {
+  const [confirming, setConfirming] = useState(false)
+  const titleId = useId()
   const label = hintButtonLabel(level, max)
+
+  useEffect(() => {
+    if (!confirming) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setConfirming(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [confirming])
+
+  function confirm() {
+    setConfirming(false)
+    onHint()
+  }
+
   return (
-    <button
-      className={block ? 'btn btn-hint btn-block' : 'btn btn-hint'}
-      onClick={onHint}
-      disabled={disabled}
-      aria-label={level ? `${label}, hint ${Math.min(level, max)} of ${max}` : label}
-    >
-      <Icon name="lamp" />
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        className={block ? 'btn btn-hint btn-block' : 'btn btn-hint'}
+        onClick={() => setConfirming(true)}
+        disabled={disabled}
+        aria-label={level ? `${label}, hint ${Math.min(level, max)} of ${max}, adds 1 minute` : `${label}, adds 1 minute`}
+      >
+        <Icon name="lamp" />
+        {label}
+      </button>
+      {confirming ? (
+        <div className="lk-lightbox" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={() => setConfirming(false)}>
+          <div className="lk-lightbox-panel p-hint-confirm" onClick={(e) => e.stopPropagation()}>
+            <div className="p-hint-confirm-head">
+              <span className="p-hint-confirm-badge" aria-hidden="true"><Icon name="lamp" size={24} /></span>
+              <h2 id={titleId} className="lk-lightbox-title">{level >= max - 1 ? 'Show me how?' : 'Want a hint?'}</h2>
+            </div>
+            <p className="p-hint-confirm-text">
+              Taking a hint adds <b>+1:00</b> to your team’s time.
+            </p>
+            <div className="p-row">
+              <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
+              <button type="button" className="btn btn-gold" onClick={confirm}>Use hint (+1:00)</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   )
 }
 

@@ -122,9 +122,7 @@ export function LockPuzzle({
           ))}
         </div>
         {wrong ? <div className="p-field-help err" role="alert">Not that combination. Check the suits and try again.</div> : null}
-        <button className="btn btn-gold btn-lg btn-block" type="submit" disabled={busy || digits.join('').length !== 4} style={{ marginTop: 14 }}>
-          {busy ? 'Checking…' : 'Open the lock'}
-        </button>
+        {busy ? <div className="p-field-help" role="status">Checking…</div> : null}
       </form>
     </StepFrame>
   )

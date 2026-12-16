@@ -118,7 +118,14 @@ export function useHunt(deviceToken: string) {
     if (!state) return
     const { id, step, phase } = state.session
     if (!peek) {
-      setState((s) => (s ? { ...s, session: { ...s.session, hintLevel: s.session.hintLevel + 1 } } : s))
+      setState((s) => (s ? {
+        ...s,
+        session: {
+          ...s.session,
+          hintLevel: s.session.hintLevel + 1,
+          hintsUsed: s.session.hintsUsed + 1,
+        },
+      } : s))
     }
     try {
       const res = await askHint(deviceToken, step, phase, peek)
