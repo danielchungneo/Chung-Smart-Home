@@ -1,3 +1,15 @@
+# Dependencies / package managers
+node_modules/
+pnpm-lock.yaml
+yarn.lock
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Vercel / local tooling
 .vercel
-.env.local
-.env*
+*.log
+.DS_Store
+Thumbs.db
