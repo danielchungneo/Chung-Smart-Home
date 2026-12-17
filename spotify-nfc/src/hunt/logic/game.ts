@@ -27,6 +27,8 @@ export interface PianoConfig {
   /** Suit order for the 4-digit lock UI. The actual code never leaves the server. */
   suits?: Suit[]
   lockClue?: string
+  /** Altered room photo shown during the piano lock phase (differences hide the playing cards). */
+  lockPhotoUrl?: string
   /** Present in seeded config for local/dev lock testing only — production lock checks the server. */
   lockCode?: string
 }

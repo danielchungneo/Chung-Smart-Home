@@ -75,32 +75,32 @@ export const DEV_STEPS: PhoneStep[] = [
     clueB: null,
     hints: [
       'Corners first: look for the green wall and the ceiling fan.',
-      'Match big shapes: the desk, the piano, the blue tower.',
+      'Match big shapes: the desk, the piano, the white cat tower.',
       'Still stuck? Look for Moose in the sweater — that piece is near the middle.',
     ],
     diffHints: [], playHints: [], hintsB: [],
-    beat: 'Fine, you rebuilt the scene. Now look closer — and look at the real room. That’s where I bounced next.',
+    beat: 'Nice! You put the photo back together — looks like the piano is circled.',
     config: {
       jigsaw: {
         cols: 4, rows: 3,
         tray: [7, 2, 10, 0, 5, 11, 3, 8, 1, 9, 4, 6],
-        photoUrl: '/hunt/stand-in/music-room.png',
+        photoUrl: '/hunt/stand-in/piano-circled.png',
       },
     },
     tag: null,
   },
   {
     n: 5, type: 'piano', short: 'Piano', kind: 'Piano lock + mic', title: 'Spell it on the piano',
-    clue: 'Hey I know that room, some things seem off about that picture... Po must have been messing with it. Let\'s find this room and do some investigating.',
+    clue: "Hey I know this room, let's go find it! Looks like the next clue has something to do with a piano.",
     clueB: null,
     hints: [
-      'Compare the photo to the real room — four things don’t match.',
-      'Check the elephant picture, the red drawer, the black piano, and the blue cat tower.',
-      'Each odd thing hides a playing card. When you have all four digits, tap the tag on the piano.',
+      'Look for the room with the dark green wall, the desks, and the white piano.',
+      'Check around the piano circled in the photo for a clue sticker.',
+      'Go to the room with the piano and tap the clue sticker on the piano.',
     ],
     diffHints: [
-      'The icons under the boxes are the suit order, left to right.',
-      'One digit per suit: the number on the card you found for that suit.',
+      'Compare the photo to the real room — four things don’t match, and each one hides a playing card.',
+      'Check the elephant picture, the red drawer, the black piano, and the blue cat tower. Match each card’s number to its suit above the box.',
       'Left to right: spades 9, diamonds 2, clubs 5, hearts 4.',
     ],
     playHints: [
@@ -112,12 +112,13 @@ export const DEV_STEPS: PhoneStep[] = [
     beat: 'Bravo. That word is my favorite thing to hear before fetch. It is not related to dogs. (It is.)',
     config: {
       piano: {
-        lead: 'Looks like the key to this puzzle is found through music. Turn that piano on and solve the riddle!',
-        clue: 'I\'m the officer on duty and I never leave my post.\nI guard the house from mailmen, squirrels, and the occasional ghost.\nEvery cop must flash one to prove they\'re on the case.\nPlay the notes to spell it, then find my hiding place.',
+        lead: 'Looks like the key to this puzzle is found through music. Turn the piano on and figure out the 5-letter word from the riddle below. When you\'re ready to play the notes on the piano, tap "Start listening" below — hold your phone near the piano and play one note at a time!',
+        clue: 'I\'m the officer on duty and I never leave my post.\nI guard the house from mailmen, squirrels, and the occasional ghost.\nEvery cop pins a shiny one on their chest to prove they\'re on the case.\nIts five letters are all musical notes. Play them, then find my hiding place.',
         kind: 'Piano + mic',
         word: 'BADGE',
         suits: ['spades', 'diamonds', 'clubs', 'hearts'],
-        lockClue: 'Looks like there’s a code needed to unlock another clue. I bet there are more secrets in this room to find.',
+        lockPhotoUrl: '/hunt/stand-in/music-room.png',
+        lockClue: "Someone put a lock on this clue. Must have been Po playing games with us again. Looks like he left a photo that doesn't seem right. Maybe the photo will help us solve the combination to unlock the piano.",
         lockCode: '9254',
         placeholder: false,
       },
@@ -126,7 +127,7 @@ export const DEV_STEPS: PhoneStep[] = [
   },
   {
     n: 6, type: 'collar', short: 'Moose', kind: 'Moving tag', title: 'Ask Moose',
-    clue: 'Badge... badge... where did I put that clue?\nI\'ve checked the couch, my bed, and twice behind the trash can.\nI\'ve sniffed every corner of this house and come up empty.\nIt must be close, because I can almost smell it.\nCome help me look. Maybe seeing you will jog my memory.',
+    clue: 'Badge... badge... is that supposed to mean something to me? Where did I put that clue?\nI\'ve checked the couch, my bed, and twice behind the trash can.\nI\'ve sniffed every corner of this house and come up empty.\nIt must be close, because I can almost smell it.\nCome help me look. Maybe seeing you will jog my memory.',
     clueB: null,
     hints: [
       'Moose was last seen near something soft.',

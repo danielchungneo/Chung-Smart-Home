@@ -88,9 +88,9 @@ export function LockPuzzle({
       head={head}
       foot={level < Math.max(1, hints.length) ? <HintButton level={level} max={Math.max(1, hints.length)} onHint={onHint} disabled={hintDisabled} block /> : null}
     >
-      <MooseSays>
+      <MooseSays who="Moose">
         {cfg.lockClue
-          ?? 'Looks like there’s a code needed to unlock another clue. I bet there are more secrets in this room to find.'}
+          ?? "Someone put a lock on this clue. Must have been Po playing games with us again. Looks like he left a photo that doesn't seem right. Maybe the photo will help us solve the combination to unlock the piano."}
       </MooseSays>
       {photoUrl ? (
         <RoomPhoto

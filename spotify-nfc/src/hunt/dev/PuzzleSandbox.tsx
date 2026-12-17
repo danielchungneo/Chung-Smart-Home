@@ -257,7 +257,7 @@ function SandboxStep({
             onHint={onHint}
             hintDisabled={false}
             busy={lockBusy}
-            photoUrl={photoUrl}
+            photoUrl={step.config.piano?.lockPhotoUrl ?? photoUrl}
             onSubmit={async (code) => {
               setLockBusy(true)
               await new Promise((r) => setTimeout(r, 200))

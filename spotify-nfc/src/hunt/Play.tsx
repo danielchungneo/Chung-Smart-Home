@@ -222,7 +222,7 @@ function StepScreen({
             onHint={onHint}
             hintDisabled={paused}
             busy={lockBusy}
-            photoUrl={photoUrl}
+            photoUrl={step.config.piano?.lockPhotoUrl ?? photoUrl}
             onSubmit={async (code) => {
               if (!device) return 'error'
               setLockBusy(true)

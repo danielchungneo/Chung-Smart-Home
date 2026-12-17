@@ -825,22 +825,29 @@
   50% { opacity: .4; transform: scale(.75); }
 }
 .hh .p-foot:has(.pn-dock) {
-  padding: 8px 16px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 14px);
 }
 .hh .pn-dock {
-  display: flex; align-items: center; gap: 6px;
+  display: flex; flex-direction: column; gap: 8px;
 }
-.hh .pn-dock .btn,
-.hh .p-foot .pn-dock .btn-hint {
-  min-height: 46px; padding: 0 12px; font-size: var(--text-sm); gap: 6px; white-space: nowrap;
+.hh .pn-dock-main {
+  min-height: var(--touch-kid); font-size: var(--text-lg); gap: 10px;
+  box-shadow: var(--shadow-card);
 }
-.hh .pn-dock .btn .ic,
-.hh .p-foot .pn-dock .btn-hint .ic {
+.hh .pn-dock-main .ic {
+  width: 24px; height: 24px;
+}
+.hh .pn-dock-sub {
+  display: flex; align-items: center; gap: 8px;
+}
+.hh .pn-dock-sub .btn,
+.hh .p-foot .pn-dock-sub .btn-hint {
+  flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font-size: var(--text-sm); gap: 6px; white-space: nowrap;
+}
+.hh .pn-dock-sub .btn .ic,
+.hh .p-foot .pn-dock-sub .btn-hint .ic {
   width: 18px; height: 18px;
 }
-.hh .pn-dock-main { flex: 1.2; min-width: 0; }
-.hh .pn-dock-mode { flex: 0 0 auto; }
-.hh .pn-dock .btn-hint { flex: 1; min-width: 0; }
 .hh .pn-dock-live {
   background: var(--fjord-tint); color: var(--fjord); border: 2px solid var(--fjord);
 }

@@ -355,27 +355,30 @@ export function PianoPuzzle({
   const foot = (
     <div className="pn-dock">
       {mode === 'listening' ? (
-        <button type="button" className="btn pn-dock-live pn-dock-main" onClick={stop}>
-          <span className="pn-live-dot" aria-hidden="true" />Stop
+        <button type="button" className="btn btn-lg btn-block pn-dock-live pn-dock-main" onClick={stop}>
+          <span className="pn-live-dot" aria-hidden="true" />Stop listening
         </button>
       ) : (
-        <button type="button" className="btn btn-primary pn-dock-main" onClick={start} disabled={mode === 'asking'}>
-          <Icon name="mic" size={18} />{mode === 'asking' ? 'Allowing…' : mode === 'denied' ? 'Retry mic' : 'Listen'}
+        <button type="button" className="btn btn-primary btn-lg btn-block pn-dock-main" onClick={start} disabled={mode === 'asking'}>
+          <Icon name="mic" size={24} />
+          {mode === 'asking' ? 'Allowing mic…' : mode === 'denied' ? 'Retry microphone' : 'Start listening'}
         </button>
       )}
-      <button type="button" className="btn btn-secondary pn-dock-mode" onClick={() => setChartOpen(true)} aria-label="Open piano note chart">
-        <Icon name="piano" size={18} />Notes
-      </button>
-      {hintBtn}
+      <div className="pn-dock-sub">
+        <button type="button" className="btn btn-secondary pn-dock-mode" onClick={() => setChartOpen(true)} aria-label="Open piano note chart">
+          <Icon name="piano" size={18} />Notes
+        </button>
+        {hintBtn}
+      </div>
     </div>
   )
 
   const lead = cfg.lead
-    ?? 'Looks like the key to this puzzle is found through music. Turn that piano on and solve the riddle!'
+    ?? 'Looks like the key to this puzzle is found through music. Turn the piano on and figure out the 5-letter word from the riddle below. When you\'re ready to play the notes on the piano, tap "Start listening" below — hold your phone near the piano and play one note at a time!'
 
   return (
     <StepFrame head={head} foot={done ? null : foot}>
-      <MooseSays>{lead}</MooseSays>
+      <MooseSays who="Moose">{lead}</MooseSays>
       <CipherClue>{cfg.clue}</CipherClue>
       {answer}
       {statusNode ? <div className="pn-status" role="status" aria-live="polite">{statusNode}</div> : null}
